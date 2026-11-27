@@ -3,6 +3,16 @@ title: "更新日志"
 description: "网站与内容更新记录"
 ---
 
+## 2026-11-27
+
+- **代码块改成卡片式：标题栏 + 语言标签 + 常驻复制按钮**（用户：「个人网站中，这个代码块很奇怪，一是需要能够被复制才对（需要提供一个复制按钮），二是这个显示的样子也太丑了」）
+  - 「丑」的根因有三层：① Hugo 默认 `noClasses = true`，Chroma 把颜色**写死在行内样式**里（`<pre style="color:#f8f8f2;background-color:#272822">`，Monokai），压过一切样式表 —— `site.css` 里原有那套蓝系 chroma 配色（772-834 行）从来没生效过，是死代码；② 那段 VS Code settings **不是合法 JSON**（开头一个孤立的 `,`、`/* */` 与 `//` 注释、非标准键），Chroma 把 `:` `,` `/*` `*/` 全判成 err token 并给行内 `background-color:#1e0010`，截图里每个标点后面那个暗红小方块就是它；③ 主题 `.md-content pre code` 带 `word-break:break-all`，会从词中间硬折行，且没有标题栏、没有语言标签
+  - 复制按钮的根因不是「没做」，而是「没出现」：主题 footer 脚本确实给 `pre > code` 建了 `button.copy-code`，但 CSS 是 `display:none` + `div.highlight:hover .copy-code{display:block}` —— **只有悬停才出现**；而且它只在整页加载时创建，**PJAX 从首页点进文章（用户的实际访问路径）时 `innerHTML` 里的 `<script>` 不执行，根本没有按钮**
+  - 改法：`hugo.toml` 关掉 `noClasses` 并补 `[markup.highlight]` 段、关掉主题自带按钮；文章围栏 `json` → `jsonc`（换 lexer 后注释不再全红，但孤立 `,` 与 `/* */` 仍判 err，所以配色上把 `.err` 当标点灰处理）；`site.css` 删掉那段死配色、重写约 380 行为卡片式代码块（标题栏 40px + 语言标签 + 常驻按钮、`word-break:normal` 配横向滚动、细滚动条、清掉 `chroma-mod.css` 的 10px 行内边距）；`site.js` 新增 `enhanceCodeBlock()` 在运行时注入标题栏与复制按钮，绑 `DOMContentLoaded` + `pjax:done`，用 `data-hn-code` 做幂等
+  - 顺手修的两处：Chroma 每行末尾都带 `\n`，最后一行那个在 `white-space:pre` 下会多撑一条空行（卡片底部一截死白）→ 注入时剪掉末尾换行；`track.js` 原来按 `.copy-code` 识别代码复制，改认 `.code-copy`，避免把整段源码当 url 写进统计
+  - 验收：新建 `.tools/cb-verify.mjs` 15 项断言，**在线上站点跑真实用户路径**（首页 → /posts/ → 文章，走 PJAX）全过 —— 标题栏与按钮换页后仍在、点复制真的写进剪贴板并变绿「已复制」、1.8s 复原；`.tools/overflow-check.mjs` 375/768/1440 三档 × 6 个路由无横向溢出，首页 `.hero-code-card` 未被误伤
+  - 踩坑：无头 Chrome 默认无剪贴板权限会走 fallback 失败态，要 `Browser.grantPermissions` + `Emulation.setFocusEmulationEnabled`；剪贴板是异步的，`click()` 后必须等约 400ms 再读反馈，否则读到的是点击前的状态
+
 ## 2026-11-17
 
 - **《开发环境安装与配置指南》同步到 v1.6（2026-11-17 版）**（用户：「改了一些内容，网站的博客也同步一下」）

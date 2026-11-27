@@ -46,7 +46,11 @@ copyright = "© 2026 HN Space"
   ShowReadingTime = true
   ShowWordCount = true
   ShowBreadCrumbs = true
-  ShowCodeCopyButtons = true
+  # 主题自带的代码复制按钮（.copy-code）关掉，改用站点自己的实现：
+  # 主题脚本只在整页加载时给 pre 挂按钮、且只有 hover 才显形（display:none），
+  # PJAX 换页后更是一个都不生成。现在由 static/js/site.js 的「代码块增强」
+  # 在标题栏里给每个块建常驻按钮，样式见 site.css「代码块」段。
+  ShowCodeCopyButtons = false
   ShowPostNavLinks = true
   ShowShareButtons = false
   ShowRssButtonInSectionTermList = true
@@ -140,6 +144,17 @@ copyright = "© 2026 HN Space"
   weight = 60
 
 [markup]
+  # 代码高亮改为输出 CSS 类（默认 noClasses=true 会写行内 style）。
+  # 行内 style 的优先级压过一切 CSS，导致主题的 Catppuccin 配色和站点的
+  # 深/浅色主题都没法覆盖；输出类名后，配色统一由
+  # assets/css/extended/site.css 的「代码块」段接管（蓝系、深色卡片）。
+  [markup.highlight]
+    noClasses = false
+    lineNos = false
+    anchorLineNos = false
+    guessSyntax = false
+    tabWidth = 4
+
   [markup.goldmark]
     [markup.goldmark.renderer]
       unsafe = true

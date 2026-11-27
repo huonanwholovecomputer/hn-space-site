@@ -76,11 +76,15 @@
     var t = e.target;
     if (!t || !t.closest) return;
 
-    /* 1) 代码复制按钮（PaperMod 的 .copy-code，由主题 footer 脚本动态创建） */
-    var copyBtn = t.closest('.copy-code');
+    /* 1) 代码复制按钮（.code-copy 是站点自己的实现，常驻在代码块标题栏里；
+          .copy-code 是 PaperMod 主题自带的那个，已由 ShowCodeCopyButtons=false 关掉，
+          这里留着兜底，将来主题升级/配置反复也不会漏统计） */
+    var copyBtn = t.closest('.code-copy, .copy-code');
     if (copyBtn) {
-      var box = copyBtn.closest('.highlight, pre, .chroma') || copyBtn.parentNode;
-      track('copy-code', { lang: codeLang(box && box.querySelector('code')) });
+      var box = copyBtn.closest('.highlight, .code-card, pre, .chroma') || copyBtn.parentNode;
+      var codeEl = box && box.querySelector('code');
+      var lang = copyBtn.getAttribute('data-lang') || codeLang(codeEl);
+      track('copy-code', { lang: lang });
       return;
     }
 

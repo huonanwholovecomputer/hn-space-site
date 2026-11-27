@@ -354,7 +354,7 @@ Visual Studio Code的官方网站：[https://code.visualstudio.com/](https://cod
 
 你可以直接复制下面的代码，将光标放在需要加逗号的位置（如上图），直接粘贴后保存即可。
 
-```json
+```jsonc
 ,
     /* 在C/C++中正常输出中文 */
     // UTF-8 编码配置

@@ -770,68 +770,346 @@ details.toc summary:hover {
 }
 
 /* =========================================================
-   代码语法高亮：PaperMod 默认 Catppuccin 暖色系（桃/紫/粉）
-   与站点蓝系冲突，覆盖为蓝系（浅色）与亮蓝系（深色）。
-   目前站点尚无代码块，此处为将来代码文章预置。
+   代码块（Chroma 类名模式）
+   ---------------------------------------------------------
+   为什么是「类名模式」：hugo.toml 里 [markup.highlight] noClasses = false，
+   高亮输出的是 <span class="k"> 这种类名，而不是行内 style。
+   行内 style 的优先级压过一切 CSS —— 之前整块代码是 Monokai 的 #272822
+   底色、每个标点后面挂一个暗红小方块（非法 JSON 的 .err 背景 #1e0010），
+   深/浅色主题、本文件里那套配色全都没法生效。
+
+   视觉取向：代码块在浅色/深色下都是同一张深色卡片，与首页 .hero-code-card
+   同一套蓝系配色。代码块是「编辑器窗口」，不跟着页面主题翻转 —— 翻转的话
+   浅色下就是一片浅灰块，反而更像未完成的样式。
+
+   结构（由 static/js/site.js 的「代码块增强」生成，服务端只给 .highlight）：
+     <div class="highlight code-card">
+       <div class="code-head">
+         <span class="code-lang">JSONC</span>
+         <button class="code-copy">…</button>
+       </div>
+       <pre class="chroma">…</pre>
+     </div>
    ========================================================= */
-:root .chroma .c, :root .chroma .ch, :root .chroma .cm,
-:root .chroma .c1, :root .chroma .cs { color: #6b7a90; }                    /* 注释：板岩灰 */
+:root {
+  --hn-code-bg: #101827;                     /* 卡片底色（与首页代码卡同一支） */
+  --hn-code-head: #0b1220;                   /* 标题栏：比卡片再深一档，读作「工具条」 */
+  --hn-code-fg: #d3deee;                     /* 正文 */
+  --hn-code-key: #e8eefb;                    /* 键名 / 属性名：近白，压住字符串 */
+  --hn-code-str: #7dd3fc;                    /* 字符串：天蓝 */
+  --hn-code-num: #93c5fd;                    /* 数字：浅蓝 */
+  --hn-code-kw: #c4b5fd;                     /* 关键字 true/false/if…：淡紫，唯一的第二色相 */
+  --hn-code-com: #6c7c93;                    /* 注释：板岩灰 */
+  --hn-code-punct: #8fa1ba;                  /* 标点 / 运算符 */
+  --hn-code-line: rgba(148, 163, 184, 0.16); /* 卡片描边 */
+  /* 盖掉主题 theme-vars.css 的 Catppuccin 底色（rgb(28,29,33) / rgb(46,46,51)），
+     md-content.css 里 .highlight 与 pre code 的 !important 背景都取这个变量，
+     改这一处即可，不用再写 !important 去打架。 */
+  --code-block-bg: var(--hn-code-bg);
+}
 
-:root .chroma .k, :root .chroma .kc, :root .chroma .kd,
-:root .chroma .kn, :root .chroma .kp, :root .chroma .kr,
-:root .chroma .kt { color: #1d4ed8; }                                       /* 关键字：蓝 */
+.md-content .highlight.code-card,
+.md-content .code-card {
+  margin: 26px 0;
+  background: var(--hn-code-bg) !important;
+  border: 1px solid var(--hn-code-line);
+  border-radius: var(--radius);
+  overflow: hidden;                          /* 让圆角裁掉 pre 的滚动条与标题栏底色 */
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 10px 26px -20px rgba(15, 23, 42, 0.5);
+}
 
-:root .chroma .s, :root .chroma .sa, :root .chroma .sb,
-:root .chroma .sc, :root .chroma .dl, :root .chroma .sd,
-:root .chroma .s2, :root .chroma .se, :root .chroma .sh,
-:root .chroma .si, :root .chroma .sx, :root .chroma .s1 { color: #0e7490; } /* 字符串：青蓝 */
+/* ---------- 标题栏：语言标签 + 复制按钮 ---------- */
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 40px;
+  padding: 0 10px 0 16px;
+  background: var(--hn-code-head);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
 
-:root .chroma .m, :root .chroma .mb, :root .chroma .mf,
-:root .chroma .mh, :root .chroma .mi, :root .chroma .mo,
-:root .chroma .il { color: #2563eb; }                                       /* 数字：蓝 */
+.code-lang {
+  font-family: var(--home-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #8296ae;
+  white-space: nowrap;
+}
 
-:root .chroma .nf, :root .chroma .fm { color: #1e40af; }                    /* 函数名：深蓝 */
-:root .chroma .nc, :root .chroma .nn, :root .chroma .nt,
-:root .chroma .na { color: #0369a1; }                                       /* 类型/类名：青 */
-:root .chroma .nb, :root .chroma .bp, :root .chroma .nv,
-:root .chroma .vc, :root .chroma .vg, :root .chroma .vi { color: #0e7490; } /* 内建/变量 */
-:root .chroma .o, :root .chroma .ow, :root .chroma .p { color: #475569; }   /* 运算符/标点 */
-:root .chroma .gd { color: #dc2626; }                                       /* diff 删除 */
-:root .chroma .gi { color: #16a34a; }                                       /* diff 新增 */
-:root .chroma .gh, :root .chroma .gu { color: #0369a1; }                    /* diff 头 */
+/* 复制按钮：常驻在标题栏右侧（不像主题那样 hover 才出现）。
+   「复制 / 已复制 / 复制失败」三种文案长度不同，钉住最小宽度免得按钮左右跳。 */
+.code-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 5.5rem;
+  height: 28px;
+  margin-left: auto;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: #b7c4d6;
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
 
-:root[data-theme="dark"] .chroma .c, :root[data-theme="dark"] .chroma .ch,
-:root[data-theme="dark"] .chroma .cm, :root[data-theme="dark"] .chroma .c1,
-:root[data-theme="dark"] .chroma .cs { color: #7c8ba1; }
+.code-copy:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(148, 163, 184, 0.4);
+}
 
-:root[data-theme="dark"] .chroma .k, :root[data-theme="dark"] .chroma .kc,
-:root[data-theme="dark"] .chroma .kd, :root[data-theme="dark"] .chroma .kn,
-:root[data-theme="dark"] .chroma .kp, :root[data-theme="dark"] .chroma .kr,
-:root[data-theme="dark"] .chroma .kt { color: #7aa2f7; }
+.code-copy:active {
+  transform: scale(0.97);
+}
 
-:root[data-theme="dark"] .chroma .s, :root[data-theme="dark"] .chroma .sa,
-:root[data-theme="dark"] .chroma .sb, :root[data-theme="dark"] .chroma .sc,
-:root[data-theme="dark"] .chroma .dl, :root[data-theme="dark"] .chroma .sd,
-:root[data-theme="dark"] .chroma .s2, :root[data-theme="dark"] .chroma .se,
-:root[data-theme="dark"] .chroma .sh, :root[data-theme="dark"] .chroma .si,
-:root[data-theme="dark"] .chroma .sx, :root[data-theme="dark"] .chroma .s1 { color: #7dd3fc; }
+.code-copy:focus-visible {
+  outline: 2px solid var(--home-accent);
+  outline-offset: 2px;
+}
 
-:root[data-theme="dark"] .chroma .m, :root[data-theme="dark"] .chroma .mb,
-:root[data-theme="dark"] .chroma .mf, :root[data-theme="dark"] .chroma .mh,
-:root[data-theme="dark"] .chroma .mi, :root[data-theme="dark"] .chroma .mo,
-:root[data-theme="dark"] .chroma .il { color: #60a5fa; }
+.code-copy-ico {
+  display: block;
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
 
-:root[data-theme="dark"] .chroma .nf, :root[data-theme="dark"] .chroma .fm { color: #93c5fd; }
-:root[data-theme="dark"] .chroma .nc, :root[data-theme="dark"] .chroma .nn,
-:root[data-theme="dark"] .chroma .nt, :root[data-theme="dark"] .chroma .na { color: #38bdf8; }
-:root[data-theme="dark"] .chroma .nb, :root[data-theme="dark"] .chroma .bp,
-:root[data-theme="dark"] .chroma .nv, :root[data-theme="dark"] .chroma .vc,
-:root[data-theme="dark"] .chroma .vg, :root[data-theme="dark"] .chroma .vi { color: #38bdf8; }
-:root[data-theme="dark"] .chroma .o, :root[data-theme="dark"] .chroma .ow,
-:root[data-theme="dark"] .chroma .p { color: #c2ccda; }
-:root[data-theme="dark"] .chroma .gd { color: #f87171; }
-:root[data-theme="dark"] .chroma .gi { color: #4ade80; }
-:root[data-theme="dark"] .chroma .gh, :root[data-theme="dark"] .chroma .gu { color: #7aa2f7; }
+.code-copy-ico--done {
+  display: none;
+}
+
+/* 成功：绿底 + 对勾（与 .copy-btn 的成功态同色，两个组件反馈一致） */
+.code-copy.is-done {
+  color: #fff;
+  background: #238636;
+  border-color: #238636;
+}
+
+.code-copy.is-done .code-copy-ico--copy {
+  display: none;
+}
+
+.code-copy.is-done .code-copy-ico--done {
+  display: block;
+}
+
+/* 失败：转红但保持描边风格，文案由脚本写成「复制失败」 */
+.code-copy.is-fail {
+  color: #ff9b9b;
+  background: rgba(248, 81, 73, 0.12);
+  border-color: rgba(248, 81, 73, 0.45);
+}
+
+/* 主题自带的复制按钮已由 ShowCodeCopyButtons=false 关掉；
+   万一又被打开，这里兜底隐藏，免得一个块挂两个按钮。 */
+.copy-code {
+  display: none !important;
+}
+
+/* ---------- 代码区 ---------- */
+.md-content .code-card pre {
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;            /* 手机上横向滑到头不要带动整页 */
+  background: transparent !important;
+  border-radius: 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.32) transparent;
+}
+
+/* 主题的 .md-content pre code 是 display:grid + padding:10px + word-break:break-all
+   （会从词中间硬折行、代码贴边），这里全部接管：整块按最长行撑开，超出就横向滚动。 */
+.md-content .code-card pre code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: 16px 18px 18px;
+  font-family: var(--home-font-mono);
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--hn-code-fg);
+  background: transparent !important;
+  border-radius: 0;
+  overflow: visible;
+  word-break: normal;
+  overflow-wrap: normal;
+  tab-size: 4;
+}
+
+/* 主题给每行包了 display:flex 的 .line，行内 .cl 还有 10px 左右内边距
+   （chroma-mod.css），叠加后代码会离卡片边缘很远，这里还原成普通块级行。 */
+.code-card .line {
+  display: block;
+}
+
+.md-content .code-card pre .line .cl {
+  padding: 0;
+}
+
+/* 细滚动条（Firefox 走上面的 scrollbar-color） */
+.code-card pre::-webkit-scrollbar {
+  height: 10px;
+}
+
+.code-card pre::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.code-card pre::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.32);
+  border: 3px solid transparent;
+  border-radius: 99px;
+  background-clip: content-box;
+}
+
+.code-card pre::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.55);
+  background-clip: content-box;
+}
+
+/* ---------- 配色（只作用于代码卡内的 Chroma，不影响正文行内 code） ---------- */
+.code-card .chroma,
+.code-card .chroma .cl {
+  color: var(--hn-code-fg);
+}
+
+/* 标点：冒号、逗号、花括号 —— 之前「每个标点后面一个暗红方块」就是这些 */
+.code-card .chroma .p,
+.code-card .chroma .o,
+.code-card .chroma .ow,
+.code-card .chroma .err {
+  color: var(--hn-code-punct);
+  background: transparent;                   /* 兜底：不再有 #1e0010 暗红底 */
+  border: 0;
+}
+
+.code-card .chroma .nt,
+.code-card .chroma .na,
+.code-card .chroma .nl,
+.code-card .chroma .nd {
+  color: var(--hn-code-key);
+}
+
+.code-card .chroma .s,
+.code-card .chroma .sa,
+.code-card .chroma .sb,
+.code-card .chroma .sc,
+.code-card .chroma .dl,
+.code-card .chroma .sd,
+.code-card .chroma .s2,
+.code-card .chroma .se,
+.code-card .chroma .sh,
+.code-card .chroma .si,
+.code-card .chroma .sx,
+.code-card .chroma .s1,
+.code-card .chroma .sr,
+.code-card .chroma .ss {
+  color: var(--hn-code-str);
+}
+
+.code-card .chroma .m,
+.code-card .chroma .mb,
+.code-card .chroma .mf,
+.code-card .chroma .mh,
+.code-card .chroma .mi,
+.code-card .chroma .mo,
+.code-card .chroma .il {
+  color: var(--hn-code-num);
+}
+
+.code-card .chroma .k,
+.code-card .chroma .kc,
+.code-card .chroma .kd,
+.code-card .chroma .kn,
+.code-card .chroma .kp,
+.code-card .chroma .kr,
+.code-card .chroma .kt {
+  color: var(--hn-code-kw);
+}
+
+/* 注释：中文注释用斜体会被浏览器伪斜体拉歪，这里统一正体 */
+.code-card .chroma .c,
+.code-card .chroma .ch,
+.code-card .chroma .cm,
+.code-card .chroma .c1,
+.code-card .chroma .cs,
+.code-card .chroma .cp,
+.code-card .chroma .cpf {
+  color: var(--hn-code-com);
+  font-style: normal;
+}
+
+.code-card .chroma .nf,
+.code-card .chroma .fm,
+.code-card .chroma .nb,
+.code-card .chroma .bp,
+.code-card .chroma .no {
+  color: var(--hn-code-kw);
+}
+
+.code-card .chroma .nc,
+.code-card .chroma .nn,
+.code-card .chroma .nv,
+.code-card .chroma .vc,
+.code-card .chroma .vg,
+.code-card .chroma .vi {
+  color: var(--hn-code-num);
+}
+
+.code-card .chroma .gd {
+  color: #f87171;
+}
+
+.code-card .chroma .gi {
+  color: #4ade80;
+}
+
+.code-card .chroma .gh,
+.code-card .chroma .gu {
+  color: var(--hn-code-num);
+}
+
+@media (max-width: 640px) {
+  .code-head {
+    height: 36px;
+    padding: 0 8px 0 12px;
+  }
+
+  .md-content .code-card pre code {
+    padding: 14px;
+    font-size: 12.5px;
+  }
+
+  .code-copy {
+    min-width: 0;
+    padding: 0 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-copy {
+    transition: none;
+  }
+
+  .code-copy:active {
+    transform: none;
+  }
+}
 
 /* =========================================================
    复制按钮（全站通用组件）

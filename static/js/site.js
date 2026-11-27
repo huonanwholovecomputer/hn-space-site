@@ -805,8 +805,8 @@ var revealClassify = function (rect, vh) {
   if (window.__hnCopyBound) return;
   window.__hnCopyBound = true;
 
-  var COPY_BTN_SEL = '.rss-copy, .copy-btn';
-  var COPY_TXT_SEL = '.rss-copy-txt, .copy-btn-txt';
+  var COPY_BTN_SEL = '.rss-copy, .copy-btn, .code-copy';
+  var COPY_TXT_SEL = '.rss-copy-txt, .copy-btn-txt, .code-copy-txt';
 
   /* execCommand 已废弃，但作为剪贴板 API 不可用时的兜底仍然有效
      （非 HTTPS 预览、旧浏览器、无权限时都会走到这里）。 */
@@ -843,13 +843,22 @@ var revealClassify = function (rect, vh) {
   document.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest(COPY_BTN_SEL) : null;
     if (!btn) return;
+    /* 代码块的复制按钮不写 data-copy（整段源码塞进属性既长又难转义），
+       点击时才从 DOM 里读；末尾那个换行是 Chroma 每行一个 <span> 带出来的，去掉。 */
     var text = btn.getAttribute('data-copy') || '';
+    if (!text && btn.classList.contains('code-copy')) {
+      var card = btn.closest('.code-card');
+      var codeEl = card ? card.querySelector('pre code') : null;
+      text = codeEl ? codeEl.textContent.replace(/\n$/, '') : '';
+    }
     if (!text) return;
 
     /* 复制反馈必须可见：失败也要说"复制失败"，不能静默什么都不发生 */
     function done(ok) {
       flash(btn, ok);
-      if (window.__hnTrack) {
+      /* 代码复制单独由 track.js 上报（事件名 copy-code，带语言标签），
+         这里跳过 —— 否则整段源码会被当成 url 属性写进统计。 */
+      if (window.__hnTrack && !btn.classList.contains('code-copy')) {
         window.__hnTrack(btn.classList.contains('rss-copy') ? 'rss-copy' : 'copy', {
           ok: ok ? '1' : '0',
           url: text
@@ -870,6 +879,100 @@ var revealClassify = function (rect, vh) {
     e.preventDefault();
     btn.blur();
   });
+
+  /* ---------- 代码块增强：标题栏（语言标签 + 常驻复制按钮） ----------
+     为什么必须自己做：主题的 .copy-code 由 footer 里的脚本在整页加载时挂到
+     pre 上，样式是 display:none + :hover 才显形；而 pjax.js 换页是
+     mainEl.innerHTML = newMain.innerHTML，内联脚本不执行 —— 从首页点进文章
+     的读者根本看不到复制按钮。这里对正文里每个代码块做两件事：
+       1) 补一张卡片外壳（无语言标注的围栏块没有 .highlight，Hugo 只给裸 pre）；
+       2) 在卡片顶部插标题栏：左边语言标签，右边常驻复制按钮。
+     幂等：pre 上打 data-hn-code 标记，DOMContentLoaded 与 pjax:done 都会跑，
+     重复执行不会插出第二个标题栏。 */
+  var LANG_LABEL = {
+    json: 'JSON', jsonc: 'JSONC', js: 'JavaScript', javascript: 'JavaScript',
+    ts: 'TypeScript', typescript: 'TypeScript', py: 'Python', python: 'Python',
+    c: 'C', cpp: 'C++', 'c++': 'C++', cs: 'C#', csharp: 'C#',
+    html: 'HTML', xml: 'XML', css: 'CSS', scss: 'SCSS', less: 'LESS',
+    sh: 'Shell', bash: 'Shell', shell: 'Shell', zsh: 'Shell', ps: 'PowerShell',
+    powershell: 'PowerShell', bat: 'Batch', cmd: 'Batch',
+    toml: 'TOML', yaml: 'YAML', yml: 'YAML', ini: 'INI', conf: 'Conf',
+    md: 'Markdown', markdown: 'Markdown', go: 'Go', rust: 'Rust', rs: 'Rust',
+    java: 'Java', kotlin: 'Kotlin', sql: 'SQL', diff: 'Diff',
+    dockerfile: 'Dockerfile', nginx: 'Nginx', makefile: 'Makefile',
+    cmake: 'CMake', tex: 'LaTeX', latex: 'LaTeX', vue: 'Vue', jsx: 'JSX',
+    tsx: 'TSX', php: 'PHP', ruby: 'Ruby', lua: 'Lua', plaintext: 'Text'
+  };
+
+  /* 图标直接内联（站点没有 icon 字体，SVG 才能跟着按钮颜色变色） */
+  var ICO_COPY = '<svg class="code-copy-ico code-copy-ico--copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+  var ICO_DONE = '<svg class="code-copy-ico code-copy-ico--done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
+  function enhanceCodeBlock(pre) {
+    if (pre.getAttribute('data-hn-code') === '1') return;
+    var code = pre.querySelector('code');
+    if (!code) return;
+    pre.setAttribute('data-hn-code', '1');
+
+    var card = pre.closest('.highlight');
+    if (!card) {
+      /* 无语言标注的围栏块：Hugo 输出裸 <pre><code>，没有 .highlight 外壳，
+         补一个，样式才能和带语言的块走同一套。 */
+      card = document.createElement('div');
+      card.className = 'code-card';
+      pre.parentNode.insertBefore(card, pre);
+      card.appendChild(pre);
+    }
+    card.classList.add('code-card');
+    if (card.getAttribute('data-hn-code') === '1') return;
+    card.setAttribute('data-hn-code', '1');
+
+    var lang = (code.getAttribute('data-lang') || '').toLowerCase();
+    var label = LANG_LABEL[lang] || (lang ? lang.toUpperCase() : '');
+
+    var head = document.createElement('div');
+    head.className = 'code-head';
+
+    if (label) {
+      var tag = document.createElement('span');
+      tag.className = 'code-lang';
+      tag.textContent = label;
+      head.appendChild(tag);
+    }
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'code-copy';
+    btn.setAttribute('aria-label', '复制代码');
+    /* 语言写进属性：track.js 的 copy-code 事件从这里取，不用再翻 DOM */
+    btn.setAttribute('data-lang', lang || 'text');
+    btn.innerHTML = ICO_COPY + ICO_DONE + '<span class="code-copy-txt">复制</span>';
+    head.appendChild(btn);
+
+    /* Chroma 每行末尾都带一个换行，最后一行那个换行在 white-space:pre 下会
+       多撑出一条空行，卡片底部就多一截死白。只剪掉最末尾那一个。 */
+    var tail = code;
+    while (tail && tail.lastChild) tail = tail.lastChild;
+    if (tail && tail.nodeType === 3) tail.nodeValue = tail.nodeValue.replace(/\n+$/, '');
+
+    card.insertBefore(head, card.firstChild);
+  }
+
+  function enhanceCodeBlocks() {
+    var pres = document.querySelectorAll('.post-content pre');
+    for (var i = 0; i < pres.length; i++) {
+      /* 带行号的块是表格布局（.highlighttable / .lntd），标题栏会插错位置，跳过 */
+      if (pres[i].closest('.highlighttable, .lntd')) continue;
+      enhanceCodeBlock(pres[i]);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', enhanceCodeBlocks);
+  } else {
+    enhanceCodeBlocks();
+  }
+  document.addEventListener('pjax:done', enhanceCodeBlocks);
 
   /* 标签订阅卡片上的地址显示优化。
      中文标签生成的订阅地址是百分号编码的（/tags/u%EF%BC%9A%E7%9B%98/index.xml），

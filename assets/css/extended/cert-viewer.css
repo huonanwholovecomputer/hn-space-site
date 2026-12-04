@@ -283,6 +283,10 @@
   height: 100%;
   transform-style: preserve-3d;
   border-radius: 5px;
+  /* 与 about.css 里 .cert-paper__sheet 的 transform-origin 一致（P0-3）：
+     退场时这一层要摆回页面那张纸的姿态（rotate(-1.4deg) 那串），绕同一个点转，
+     落点才不会多出约 2px 的横向错位。改那处 origin 时这里要一起改。 */
+  transform-origin: 60% 92%;
 }
 
 .cv-slab::before,
@@ -347,6 +351,88 @@
 
 .cv-face > .cert-paper__sheet.is-cv-extracted img { filter: brightness(.97); }
 
+/* ---------- 浮层自己的大图（2026-12-04）----------
+   纸自己的那张 <img> 从点开到关回**一个字节都不动**，永远是页面里那张缩略图；
+   大图另起一张，只活在 .cv-face 里。
+   起因：早先是把纸的 <img> 换 src 成大图（省一张图），落点前再换回缩略图。
+   换回发生在 insertBack 那一帧 ⇒ 浏览器要等大图按 75px 重新解码/光栅化，实测
+   屏幕上先出 1 帧空白奶油纸，再花 60~80ms 由虚到实（screencast 逐帧，2026-12-04）；
+   不换回（让页面缩略图也显示大图）同样有这段斜坡 —— 1800px 的图缩到 75px 光栅化
+   本来就不是一帧的事。两张图分工之后，页面那格始终是「早就按 75px 画过的缩略图」，
+   落点前后逐像素一致，没有解码、没有重新光栅化。 */
+.cv-face > .cv-big {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 4px;
+  /* 插在纸后面、.cv-rim / .cv-noise 前面（JS 里 insertBefore(big, sheet.nextSibling)）：
+     同为 z-index:0 时由 DOM 顺序决定，纸边与颗粒才盖在图上。 */
+  z-index: 0;
+  opacity: 0;              /* JS 在大图 decode 完成后置 1，缩略图在底下垫着 */
+  transition: opacity 160ms linear;
+  filter: brightness(.97);
+  pointer-events: none;
+}
+
+/* ---------- 装束交接（P1-1，2026-12-04）----------
+   退场最后 160ms，JS 在浮层根上挂 .is-cv-landing，这套「塑封装束」就与页面缩略图的装束
+   等长交叉（纸自己的六层影由 JS 的 WAAPI 按 1/缩放 放大后接上，见 playFlipOut 的
+   applyLandingDress）：insertBack 那一帧不再「闪一下」。
+   类留到下一次 open() 开头再摘 —— closeNow 与最后一帧挨得太近，在那里摘容易在最后一帧掉。 */
+.cv-root.is-cv-landing .cv-face {
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: none;
+  transition: box-shadow 160ms linear, border-radius 160ms linear, background-color 160ms linear;
+}
+
+.cv-root.is-cv-landing .cv-rim,
+.cv-root.is-cv-landing .cv-noise {
+  opacity: 0;
+  transition: opacity 160ms linear;
+}
+
+/* 纸的圆角与「不压暗的亮度」也要跟着回到页面缩略图的规格（3px / 无 filter） */
+.cv-root.is-cv-landing .cv-face > .cert-paper__sheet.is-cv-extracted {
+  border-radius: 3px;
+  transition: border-radius 160ms linear;
+}
+
+.cv-root.is-cv-landing .cv-face > .cert-paper__sheet.is-cv-extracted img {
+  filter: none;
+  transition: filter 160ms linear;
+}
+
+/* 交接的第二段：落点前 48ms 才把页面里那张纸（空壳，内容一起克隆过）放出来，同时让浮层
+   这一摞在 48ms 内淡到 0 —— 那时它只比落点大 ~2%，两段几乎重合，交叉看起来只是"变清晰"，
+   落点那一帧屏幕上只剩页面那张真纸，与 insertBack 之后逐像素一致（2026-12-04 实测 D=0.000）。
+   空壳仍是 .is-cv-hole（定位/尺寸/命中选择器都靠它），只是被 .is-cv-reveal 放出来画。 */
+.cert-paper__sheet.is-cv-hole.is-cv-reveal {
+  visibility: visible;
+}
+
+/* 插回页面那一帧不许「补一个过渡」：about.css 给 .cert-paper__sheet 写了
+   transition: transform 620ms（页面里鼠标扫过时纸会摆一下，那是要的）。
+   纸从浮层回来时 transform 从 none 变回 rotate(-1.4deg)，这条过渡会接手 ⇒
+   落点之后纸还要自己转 0.62s 才停（screencast 实测 598ms 那帧与最终的差 6.6/255）。
+   insertBack 加这个类、两帧后摘掉。 */
+.cert-paper__sheet.is-cv-inserted,
+.cert-paper__sheet.is-cv-inserted img {
+  transition: none !important;
+}
+
+/* 淡出由 JS 的 WAAPI 驱动（applyLandingVeil），这里不再写 opacity/transition ——
+   CSS 过渡要等「类生效后的下一帧」才起跑，实测到 insertBack 那一帧还停在 ~0.3，
+   等于前一段没走完就被 root.hidden 硬切，屏幕上只闪一下。 */
+
+/* 淡出期间纸不再吃指针事件，交接只做视觉 */
+.cv-root.is-cv-veil .cv-slab > .cv-face {
+  pointer-events: none;
+}
+
 .cv-root.is-dragging .cv-face > .cert-paper__sheet.is-cv-extracted { cursor: grabbing; }
 
 /* 「洞」：纸被搬走期间留在页面原位、只占布局不画东西的空壳。
@@ -355,6 +441,14 @@
 .cert-paper__sheet.is-cv-hole {
   visibility: hidden;
   pointer-events: none;
+}
+
+/* 量「布局框」时的临时类（P0-2，由 originLayoutNow() 加/删，活不过一个同步任务）：
+   压掉 :nth-child / .is-pointed 给这格纸的静态 rotate/translate，只留布局位置，
+   这样落点不会被算上旋转（旋转已经由 .cv-slab 的姿态动画演过了）。 */
+.cert-paper__sheet.is-cv-measure {
+  transform: none !important;
+  transition: none !important;
 }
 
 /* ---------- 纸的边缘 ----------

@@ -990,8 +990,10 @@
     lockPage(true);
 
     S.el.root.hidden = false;
-    /* 抽取：把页面里那张纸整块搬进浮层的纸面（S.el.img 随之指向它自己的 <img>）。
-       必须在 setImage 之前 —— 要换 src 的是纸里那张图，不是浮层新建的图。 */
+    /* 上一次退场留下的装束交接类在这里摘（closeNow 不摘，见那里的注释） */
+    S.el.root.classList.remove('is-cv-landing', 'is-cv-veil');
+    /* 抽取：真纸原地藏起来，浮层里放它的克隆（S.el.img 指向克隆里那张 <img>）。
+       必须在 setImage 之前 —— setImage 往 .cv-big（抽取时才建）里放图。 */
     extractSheet();
     /* 先量目标框（此时舞台已按 --cv-w/--cv-h 布局），再拿它算 FLIP 起点。
        这份框**必须是没被 transform 改写的布局框**：入场时 .cv-flip 还是干净的，
@@ -1087,6 +1089,35 @@
     try { return getComputedStyle(el).transform || 'none'; } catch (e) { return 'none'; }
   }
 
+  /* 读一层「只有平移 + 缩放」的现场矩阵（2026-12-04 退场回位修复 P0-1）。
+     退场时 .cv-flip 里还夹着两层：.cv-press（点击回弹，纯 scale）与 .cv-zoom（滚轮缩放，
+     translate3d + scale），它们和 .cv-flip 同心（origin 都是 50% 50%）、都没有旋转，
+     所以可以精确折进 FLIP 的起点：可见 = S_f·(S_inner·p + T_inner) + T_f。
+     · 读 getComputedStyle 而不是 S.zoom/S.press.y：press 的弹簧可能还在跑，
+       而且这样拿到的就是**这一帧屏幕上真实的那一层**；
+     · b/c 不为 0 表示这层带了旋转/斜切，折叠公式不成立 ⇒ 只折平移并 warn 一次
+       （当前 DOM 结构下不会发生；将来谁把 origin 或 rotate 写进这两层，这里会立刻叫出来）。
+     ⚠️ 约束：.cv-press / .cv-zoom 的 transform-origin 必须保持在元素中心，否则平移量
+       还要按 origin 换算，这段推导就不再精确。 */
+  var layerMatWarned = false;
+  function layerMat(el) {
+    if (!el) return null;
+    var t = '';
+    try { t = getComputedStyle(el).transform; } catch (e0) { return null; }
+    if (!t || t === 'none') return null;
+    var m;
+    try { m = new DOMMatrixReadOnly(t); } catch (e1) { return null; }
+    if (!m) return null;
+    if (m.b || m.c) {
+      if (!layerMatWarned) {
+        layerMatWarned = true;
+        console.warn('[cert-viewer] 内层 transform 带旋转，退场只折叠平移：', el.className, t);
+      }
+      return { a: 1, d: 1, e: m.e, f: m.f };
+    }
+    return { a: m.a, d: m.d, e: m.e, f: m.f };
+  }
+
   /* ---------- 3. DOM ---------- */
   function build() {
     if (S.el.root) return;
@@ -1171,8 +1202,11 @@
       tilt: root.querySelector('.cv-tilt'),
       slab: root.querySelector('.cv-slab'),
       face: root.querySelector('.cv-face'),
-      /* 纸里那张 <img> 由 extractSheet() 填，关闭时随插入一起还回去 */
-      img: null,
+      /* 浮层里的纸是页面那张的**克隆**（extractSheet 建，insertBack 丢）：
+         真纸一直留在页面里，只被 .is-cv-hole 藏着 */
+      sheet: null,
+      img: null,      /* 克隆里那张图：缩略图 */
+      big: null,      /* 浮层自己的大图：extractSheet 建，随 face 一起丢 */
       capText: root.querySelector('.cv-cap-text'),
       cap: root.querySelector('.cv-cap'),
       hint: root.querySelector('.cv-hint'),
@@ -1215,7 +1249,10 @@
     var maxW = Math.min(vw * pad, 1080);
     var maxH = vh * (vw < 700 ? 0.60 : 0.74);
     var ar = item.ar;
-    if (!ar && fromImage && S.el.img && S.el.img.naturalWidth) ar = S.el.img.naturalWidth / S.el.img.naturalHeight;
+    if (!ar && fromImage) {
+      var probe = (S.el.big && S.el.big.naturalWidth) ? S.el.big : S.el.img;
+      if (probe && probe.naturalWidth) ar = probe.naturalWidth / probe.naturalHeight;
+    }
     if (!ar) ar = 0.7071;
     var w = maxW, h = w / ar;
     if (h > maxH) { h = maxH; w = h * ar; }
@@ -1235,39 +1272,62 @@
   function setImage(i) {
     var it = S.items[i];
     if (!it) return;
-    if (S.el.img) {
-      S.el.img.src = it.img;          /* 缩略图 → 大图：换 src 的瞬间旧图还在屏幕上 */
-      S.el.img.alt = it.alt || it.label || '获奖证书';
+    /* 大图只换浮层自己那张（.cv-big），纸自己的 <img> 保持页面里那张缩略图 ——
+       落点前后页面那格不换图、不重新解码，这是「关掉时闪一下」的另一半（2026-12-04）。 */
+    var big = S.el.big, src = it.img;
+    if (big && src) {
+      if (big.getAttribute('src') !== src) {
+        big.style.opacity = '0';
+        big.setAttribute('src', src);
+        var show = function () {
+          if (big === S.el.big && big.getAttribute('src') === src) big.style.opacity = '1';
+        };
+        if (big.decode) { big.decode().then(show, show); } else { big.onload = show; }
+      } else if (big.complete) {
+        big.style.opacity = '1';
+      }
     }
+    if (S.el.img) S.el.img.alt = it.alt || it.label || '获奖证书';
     S.el.capText.textContent = it.label || '';
     fitBox(it);
   }
 
-  /* ---------- 4b. 抽取 / 插入：让浮层里的就是页面里那张纸 ----------
-     用户 2026-10-27：「需要改为卡片本体进行移动和放大，即抽取与插入」。
-     抽取 = 把 <a class="cert-paper__sheet">（连同它的 <img> 与光斑）搬进 .cv-face；
-     插入 = 关闭时把它放回原来的 DOM 位置。中间那一整套 FLIP/翻转/缩放/拖动，
-     作用的对象从头到尾都是这一个节点，没有替身。 */
+  /* ---------- 4b. 抽取 / 插入：真纸原地不动，浮层里是它的克隆 ----------
+     用户 2026-10-27 要「卡片本体移动和放大」；2026-12-04 又报「动画结束和卡片归位之间
+     还是有闪烁」。screencast 实测根因就在"搬家"本身：纸从 420px 的浮层搬回 75px 的页面格，
+     布局尺寸变了 ⇒ 合成器必须重新光栅化，落点后还有 1~2 帧发虚（纸格 mean 7.6/255）。
+     改成克隆架构：真纸留在页面里（.is-cv-hole 藏着），浮层里是它的 cloneNode。
+     收场只摘洞类、丢克隆 —— 真纸的光栅化尺寸从头到尾没变过，落点前后逐像素一致。 */
   function extractSheet() {
     var o = S.origin, sheet = o && o.el;
     if (!sheet || !S.el.face || !sheet.parentNode) return;
 
-    /* 原位置留一个「洞」：布局不能塌（纸一没，右边那行文字会横跳），
-       而且关闭时要有一个可量的落点 —— 页面虽然锁着滚动，但布局一塌，回去的位置就只能靠猜。
-       类名原样带过去：尺寸 calc(var(--paper-h) * var(--ar))、负 margin、nth-child 全照旧。 */
-    if (o.parent && o.parent.isConnected) {
-      var hole = document.createElement('span');
-      hole.className = sheet.className + ' is-cv-hole';
-      var ar = sheet.style.getPropertyValue('--ar');
-      if (ar) hole.style.setProperty('--ar', ar);
-      hole.setAttribute('aria-hidden', 'true');
-      o.parent.insertBefore(hole, sheet);
-      o.hole = hole;
+    /* 真纸**原地不动**，只加 .is-cv-hole 藏起来（visibility:hidden 保住布局：
+       纸一没，右边那行文字会横跳）。它本身就是关闭时的落点，不用再插空壳。 */
+    o.hole = sheet;
+    sheet.classList.add('is-cv-hole');
+    /* 藏起来的这段时间不许它自己走 about.css 那条 transition: transform 620ms ——
+       悬停角可能正处在过渡中间，留着的话收场后会继续转一下。 */
+    sheet.classList.add('is-cv-inserted');
+    var simg = sheet.querySelector('img');
+    if (simg) {
+      /* 页面图是 loading="lazy"：藏起来后浏览器不会再为它解码，收场那一帧就是空白。
+         提前 eager + 同步解码（上一版在空壳上踩过这个坑，2026-12-04 实测 496ms 空白帧）。 */
+      simg.loading = 'eager';
+      simg.decoding = 'sync';
+      if (simg.decode) { try { simg.decode().then(null, function () { }); } catch (es) { } }
     }
 
-    /* 插到 .cv-face 的最前面：纸边、颗粒、扫光都是绝对定位的兄弟，画在纸上面 */
-    S.el.face.insertBefore(sheet, S.el.face.firstChild);
-    sheet.classList.add('is-cv-extracted');
+    /* 浮层里的那份是**克隆**：类名/尺寸/负 margin 照搬，但不带页面那层角度；
+       .cv-face > .cert-paper__sheet 会把它撑满纸面。插到最前面：纸边、颗粒、扫光
+       都是绝对定位的兄弟，画在纸上面。 */
+    var clone = sheet.cloneNode(true);
+    clone.classList.remove('is-cv-hole', 'is-cv-inserted');
+    clone.classList.add('is-cv-extracted');
+    clone.setAttribute('aria-hidden', 'true');
+    if (clone.removeAttribute) clone.removeAttribute('id');
+    S.el.sheet = clone;
+    S.el.face.insertBefore(clone, S.el.face.firstChild);
 
     /* 悬停扇开的角度到浮层里没有意义（.is-pointed 不再作用于它），
        但也不能在搬进来那一帧就抹掉 —— 用 WAAPI 从原姿态摆到正，视觉才连续。
@@ -1284,45 +1344,80 @@
       } catch (eA) { S.poseAnim = null; }
     }
 
-    S.el.img = sheet.querySelector('img');
-    if (S.el.img) {
-      S.el.img.draggable = false;                 /* 浮层里不许把纸拖成浏览器的一张图 */
-      S.el.img.addEventListener('load', onSheetImgLoad);
+    var cimg = clone.querySelector('img');
+    if (cimg) {
+      cimg.draggable = false;                     /* 浮层里不许把纸拖成浏览器的一张图 */
+      /* 克隆是隐藏元素的副本，图片可能从没加载过 —— 进浮层这一刻就 eager + 同步解，
+         否则落点前淡出时会露一张空白纸（同一个坑，2026-12-04）。 */
+      cimg.loading = 'eager';
+      cimg.decoding = 'sync';
+      if (cimg.decode) { try { cimg.decode().then(null, function () { }); } catch (ei) { } }
+      cimg.addEventListener('load', onSheetImgLoad);
+    }
+    S.el.img = cimg;
+
+    /* 浮层自己的大图：纸那张 <img>（缩略图）不动，另起一张只在这里显示大图。
+       位置在纸之后、纸边/颗粒之前 —— 同为 z-index:0 时靠 DOM 顺序叠。 */
+    /* 兜底：上一次若被 PJAX/异常路径掐断，.cv-face 里可能还留着旧的大图（见 insertBack 的注释），
+       留着就会盖住这一次的图 —— 先把不是当前引用的清掉。 */
+    var strays = S.el.face.querySelectorAll('.cv-big');
+    for (var si = 0; si < strays.length; si++) {
+      if (strays[si] !== S.el.big) strays[si].parentNode.removeChild(strays[si]);
+    }
+    if (!S.el.big) {
+      var big = document.createElement('img');
+      big.className = 'cv-big';
+      big.alt = '';
+      big.draggable = false;
+      big.setAttribute('aria-hidden', 'true');
+      big.addEventListener('load', onSheetImgLoad);
+      S.el.big = big;
+    }
+    if (S.el.big && S.el.big.parentNode !== S.el.face) {
+      S.el.face.insertBefore(S.el.big, clone.nextSibling);
     }
   }
 
   /* 大图解码之后按真实比例再校一次框（data 里的 ar 有时是 0）。
-     监听挂在**纸自己的那张 img** 上，跟着抽取/插入一起增删。 */
+     两张图都听：缩略图先到就先按缩略图的比例排，大图到了再校一次。 */
   function onSheetImgLoad() {
     if (!S.open) return;
     if (!S.items[S.index].ar) fitBox(S.items[S.index], true);
   }
 
   /* 插入：把纸放回原处。三种去处 ——
-     ① 空壳还在（正常关闭）：replaceChild 回同一格，位置/尺寸/类名全对；
-     ② 空壳没了但父节点还在（极端情况）：按当初记下的 next 插回去；
-     ③ 父节点也没了（PJAX 已经把 <main> 换掉）：那张纸属于一个已经消失的文档，
-        谁都不该接手它 —— 从浮层里摘掉，交给 GC。 */
+  /* 插入：真纸从头到尾没离开过页面，所以"插入"只剩两件事 ——
+     摘掉真纸的洞类、把浮层那份克隆丢掉。没有搬动、没有 replaceChild、没有 transform 还原，
+     于是也不会触发重排/重新光栅化，更不会走 about.css 那条 620ms 过渡。
+     上一版"搬家"在落点后还有 1~2 帧发虚（纸格 mean 7.6/255，2026-12-04 screencast），
+     换成克隆架构后这条路整个不存在了。 */
   function insertBack() {
     var o = S.origin, sheet = o && o.el;
     if (S.poseAnim) { try { S.poseAnim.cancel(); } catch (eC) { } S.poseAnim = null; }
     if (!sheet) return;
+    var clone = S.el.sheet;
+    if (S.el.img) S.el.img.removeEventListener('load', onSheetImgLoad);
+    if (clone && clone.parentNode) clone.parentNode.removeChild(clone);
+    S.el.sheet = null;
     /* 已经还回去了：closeNow 可能被调两次（Esc 之后紧跟一次 PJAX 换页） */
-    if (!S.el.face || sheet.parentNode !== S.el.face) return;
-    sheet.classList.remove('is-cv-extracted');
-    var img = sheet.querySelector('img');
-    if (img) {
-      img.removeEventListener('load', onSheetImgLoad);
-      /* 缩略图要换回去：大图塞在 148px 的盒子里看着一样，解码与显存都贵得多 */
-      if (o.imgSrc) img.setAttribute('src', o.imgSrc);
-      if (o.imgDraggable === null) img.removeAttribute('draggable');
-      else img.setAttribute('draggable', o.imgDraggable);
+    if (o.hole === sheet) {
+      sheet.classList.remove('is-cv-hole');
+      /* 两帧后摘掉「禁过渡」：那时真纸已经按最终姿态画过一帧，摘掉不会动
+         （悬停角可能还在过渡中间，所以不能留着这条 transition 更久）。 */
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          sheet.classList.remove('is-cv-inserted');
+        });
+      });
     }
-    if (sheet.parentNode) sheet.parentNode.removeChild(sheet);
-    if (o.hole && o.hole.parentNode) o.hole.parentNode.replaceChild(sheet, o.hole);
-    else if (o.parent && o.parent.isConnected) o.parent.insertBefore(sheet, o.next);
     o.hole = null;
-    if (S.el.img) S.el.img = null;
+    S.el.img = null;
+    /* ⚠️ 必须把大图从 DOM 里摘掉：build() 只建一次浮层，这张 <img> 会活到下一次打开。
+       只把引用置 null 的话，下一次打开会再建一张新的、旧的仍留在 .cv-face 里，
+       两张同为 z-index:0、旧的那张在 DOM 里更靠后 ⇒ 盖住新图，
+       表现就是「换一张证书打开，显示的还是上一次那张」（2026-12-04 用户实测）。 */
+    if (S.el.big && S.el.big.parentNode) S.el.big.parentNode.removeChild(S.el.big);
+    S.el.big = null;
   }
 
   /* ---------- 5. 开场的 FLIP：从纸上**沿一条下弯的弧**长到居中 ---------- */
@@ -1664,6 +1759,89 @@
     } catch (e3) { S.shadowAnim = null; }
   }
 
+  /* ---------- 8b. 装束交接（P1-1，2026-12-04）----------
+     落点那一帧 insertBack 把「浮层的塑封装束」整套换成「页面缩略图的装束」：纸芯、.cv-rim、
+     .cv-noise、.cv-face 的塑封边与 0 18px 46px 的大投影一起消失，纸自己的六层影、3px 圆角、
+     不压暗的亮度同时出现 —— 一次换装就是「落点闪一下」的另一半。
+     做法：最后 LAND_MS 里让两套装束等长交叉 —— 浮层那套由 CSS 类 .is-cv-landing 退场，
+     纸自己那套由 WAAPI 长出来（fill:'both' 顶到插入，插入后再 cancel 交回页面规则）。
+     ⚠️ 纸自己那套影必须按 1/缩放 放大：这一刻 .cv-flip 还缩着 to.sx（≈0.18），
+        直接抄页面那张纸的 computed boxShadow，落点上只剩 0.18 倍，等于没有影。 */
+  var LAND_MS = 160;
+  var VEIL_MS = 120;
+  var landTimer = 0;
+  var veilTimer = 0;
+  var landRaf = 0;
+  var landAnim = null;
+  var veilAnim = null;
+
+  function shadowScaled(css, k) {
+    if (!css || css === 'none') return 'none';
+    if (!k || Math.abs(k - 1) < 0.001) return css;
+    /* box-shadow 的每段里数字都带 px（颜色通道是 rgba(...)，不带 px），统一放大即可 */
+    return css.replace(/(-?\d*\.?\d+)px/g, function (m, num) {
+      return (parseFloat(num) * k).toFixed(2) + 'px';
+    });
+  }
+
+  function applyLandingDress(to) {
+    var k;
+    if (!S.el.root || S.open || S.reduced) return;
+    S.el.root.classList.add('is-cv-landing');
+    var paper = S.el.sheet;
+    var hole = S.origin && S.origin.hole;
+    if (!paper || !hole || !paper.animate) return;
+    k = 1 / ((to && to.sx) || 1);
+    var target = shadowScaled(getComputedStyle(hole).boxShadow, k);
+    if (!target || target === 'none') return;
+    if (landAnim) { try { landAnim.cancel(); } catch (e0) { } landAnim = null; }
+    try {
+      landAnim = paper.animate([{ boxShadow: 'none' }, { boxShadow: target }],
+        { duration: LAND_MS, easing: 'linear', fill: 'both' });
+    } catch (e1) { landAnim = null; }
+  }
+
+  /* 落点前 VEIL_MS：把页面里那张真纸放出来（空壳连内容克隆过），同时让浮层这一摞淡到 0。
+     这时浮层只比落点大 ~2%，两段几乎重合 —— 看不出"两套装束交换"，只看到最后一下变清晰；
+     落点那一帧屏幕上剩的就是页面那张纸本身，和 insertBack 之后逐像素一致。
+     淡出必须走 WAAPI：CSS 过渡要等类生效后的下一帧才起跑，实测到 insertBack 时
+     opacity 还停在 0.3 左右，等于前一段没走完就被 root.hidden 硬切 = 闪一下。
+     动画自己有时间轴，closeNow 里还能 finish() 兜底（2026-12-04）。 */
+  function applyLandingVeil() {
+    if (!S.el.root || S.open || S.reduced) return;
+    var hole = S.origin && S.origin.hole;
+    if (hole) hole.classList.add('is-cv-reveal');
+    var slab = S.el.slab;
+    /* ⚠️ 淡出必须挂在 .cv-flip 上，不能挂 .cv-slab：slab 有 transform-style:preserve-3d
+       （纸芯的 ::before/::after 靠 translateZ(-8px/-4px) 排在纸面后面）。
+       给一个有 preserve-3d 的元素做 opacity 动画，浏览器会把它压平成一个平面 ——
+       screencast 实测：动画一开始纸面内容整块消失，只剩两片奶油色纸芯，正好是
+       「动画结束和卡片归位之间闪一下」里那一下（2026-12-04，帧 483ms 方差 100→929）。
+       挂在 .cv-flip 上：它自己不是 preserve-3d，slab 的 3D 上下文原样保留，
+       整张卡作为一个平面淡出。 */
+    var host = S.el.flip;
+    if (host && host.animate) {
+      if (veilAnim) { try { veilAnim.cancel(); } catch (eC) { } veilAnim = null; }
+      try {
+        veilAnim = host.animate([{ opacity: 1 }, { opacity: 0 }],
+          { duration: VEIL_MS, easing: 'linear', fill: 'both' });
+      } catch (eV2) { veilAnim = null; }
+    }
+    S.el.root.classList.add('is-cv-veil');
+  }
+
+  /* 每次退场/收场都先把上一次的装束交接清干净（计时器 + 动画 + 类 + 被放出来的空壳） */
+  function killLandingDress() {
+    var hole = S.origin && S.origin.hole;
+    if (landTimer) { try { clearTimeout(landTimer); } catch (e) { } landTimer = 0; }
+    if (veilTimer) { try { clearTimeout(veilTimer); } catch (eV) { } veilTimer = 0; }
+    if (landRaf) { try { cancelAnimationFrame(landRaf); } catch (eR2) { } landRaf = 0; }
+    if (landAnim) { try { landAnim.cancel(); } catch (e2) { } landAnim = null; }
+    if (veilAnim) { try { veilAnim.cancel(); } catch (eV3) { } veilAnim = null; }
+    if (hole) hole.classList.remove('is-cv-reveal');
+    if (S.el.root) S.el.root.classList.remove('is-cv-veil');
+  }
+
   function playFlipOut(done) {
     var finished = false;
     function finish() { if (finished) return; finished = true; done(); }
@@ -1679,6 +1857,35 @@
     killEntranceAnims();
     if (S.flipAnim) { try { S.flipAnim.cancel(); } catch (e0) { } S.flipAnim = null; }
 
+    /* P0-1（2026-12-04 退场回位修复）：把 .cv-flip 内层那两层现场矩阵**折进起点**。
+       rAF 在 close() 里已经停了，所以 .cv-press（点击回弹的 scale）与 .cv-zoom
+       （滚轮缩放的 translate3d + scale）会**原封不动留在屏幕上**；而上面刚 cancel 掉的
+       .cv-flip 动画把外层归零 ⇒ 放大后关闭会先闪一下「缩小版原地不动」，直到 closeNow
+       才复位。修法：读它们这一帧的真实矩阵（不是 S.zoom/S.press.y —— press 弹簧可能还在
+       跑），按「可见 = S_f·(S_in·p + T_in)」折进 from，同帧把两层置 none、状态归位，
+       于是第一帧的画面和关之前**逐像素一致**，之后 FLIP 直接从那个画幅收回洞。
+       折叠顺序：外层 .cv-zoom（translate 再 scale）先作用于内层 .cv-press（纯 scale），
+       dx = dx_f + sx_f·T_z、sx = sx_f·s_z（具体推导见 layerMat 的注释）。 */
+    var mp = layerMat(S.el.press), mz = layerMat(S.el.zoom);
+    if (mp || mz) {
+      var pa = mp ? mp.a : 1, pd = mp ? mp.d : 1,
+          za = mz ? mz.a : 1, zd = mz ? mz.d : 1,
+          ze = mz ? mz.e : 0, zf = mz ? mz.f : 0,
+          pe = mp ? mp.e : 0, pf = mp ? mp.f : 0;
+      var ia = pa * za, id = pd * zd,
+          ie = pe + pa * ze, ify = pf + pd * zf;
+      if (ia !== 1 || id !== 1 || ie !== 0 || ify !== 0) {
+        from = { dx: from.dx + from.sx * ie, dy: from.dy + from.sy * ify,
+                 sx: from.sx * ia, sy: from.sy * id };
+        setTr(S.el.press, 'none');
+        setTr(S.el.zoom, 'none');
+        S.press.y = 0; S.press.v = 0; S.press.on = false;
+        S.zoom.s = 1; S.zoom.x = 0; S.zoom.y = 0;
+        if (S.zoomAnim) S.zoomAnim.on = false;
+        S.__zoomed = false;
+      }
+    }
+
     /* 卡片自己的斜角也要一起摆回页面里的手角度（转整张卡，理由同 extractSheet）。
        空壳（.is-cv-hole）带着同一串类名，它的 computed transform 就是这张纸回到页面
        之后会拿到的姿态 —— 从它读，插入那一刻就不会「跳正」一下。 */
@@ -1693,8 +1900,13 @@
     }
 
     if (S.reduced) { S.el.flip.style.transform = 'none'; finish(); return; }
-    var to = layoutOffset(originRectNow());
+    var to = layoutOffset(originLayoutNow() || originRectNow());
     if (!to) { S.el.flip.style.transform = 'none'; finish(); return; }
+    /* 落点前的两段交接（换装 / 放真纸 + 淡出）不看真实时钟：实测 setTimeout 会晚 30~50ms
+       （退场期间主线程在忙），淡出于是被压到落地之后才走完，最后几帧停在半透明上 ——
+       这正是「动画结束和卡片归位之间闪一下」。时机改成盯退场动画自己的 currentTime，
+       帧级对齐（见下面的 watch）。 */
+    killLandingDress();
     var frames = [];
     for (var i = 0; i <= EXIT_SAMPLES; i++) {
       var q = i / EXIT_SAMPLES;
@@ -1703,8 +1915,42 @@
     try {
       S.flipAnim = S.el.flip.animate(frames, { duration: CLOSE_MS, easing: 'linear', fill: 'both' });
       S.flipAnim.onfinish = finish;
+      watchLanding(to);
       setTimeout(finish, CLOSE_MS + 120);
     } catch (e3) { finish(); }
+  }
+
+  /* 盯退场动画的 currentTime，到点才换装 / 放真纸。两段各播一次；
+     动画被测试脚本 freeze 时 currentTime 不动，这里也就停住 —— 与 freeze 的语义一致。 */
+  function watchLanding(to) {
+    var dressed = false, veiled = false;
+    (function watch() {
+      if (!S.flipAnim || S.open) return;
+      var ct = Number(S.flipAnim.currentTime);
+      if (!isFinite(ct)) ct = CLOSE_MS;
+      if (!dressed && ct >= CLOSE_MS - LAND_MS) { dressed = true; applyLandingDress(to); }
+      if (!veiled && ct >= CLOSE_MS - VEIL_MS) { veiled = true; applyLandingVeil(); return; }
+      landRaf = requestAnimationFrame(watch);
+    })();
+  }
+
+  /* 落点 = 页面里那个「洞」的**布局框**（不含 transform），P0-2。
+     originRectNow 量的是包围盒：洞是 <span class="cert-paper__sheet is-cv-hole">，
+     它照样吃 about.css 的 rotate(-1.4deg)（悬停 is-pointed 时还有 -3.2deg + translate），
+     而 slab 的姿态动画在退场里把同一个角度又演了一遍 ⇒ 旋转被算两次，落点大 1.7%~3.9%、
+     中心偏 1.6~3.6px（用户看到的「缩一下、停住、再跳一下」）。
+     洞在**页面**里、不在 .cv-slab 里，所以只要压掉它自己那层 transform：
+     它身上没有动画，只有 :nth-child / .is-pointed 给的静态 transform，用 !important 的
+     临时类压最稳（比拼选择器权重可靠）。加类 → 量 → 删类全在同一个同步任务里，
+     中间不会绘制，页面不会闪。 */
+  function originLayoutNow() {
+    var el = S.origin && S.origin.hole;
+    if (!el || !el.isConnected) return null;
+    el.classList.add('is-cv-measure');
+    var b;
+    try { b = el.getBoundingClientRect(); } catch (e) { b = null; }
+    el.classList.remove('is-cv-measure');
+    return (b && b.width && b.height) ? { left: b.left, top: b.top, width: b.width, height: b.height } : null;
   }
 
   /* 落点 = 页面里那个「洞」的**当前**矩形：纸现在在浮层里，量它自己量到的是放大后的框。
@@ -2649,6 +2895,10 @@
   function closeNow() {
     if (!S.el.root) return;
     S.closing = false;                  /* 收干净了，闸门放下（退场被打断的极端路径也要复位） */
+    /* 装束交接先撤：纸马上要搬回页面，那套按 1/缩放 放大的影必须交回页面自己的规则，
+       否则 fill:'both' 会一直把放大过的 box-shadow 顶在页面缩略图上。类 .is-cv-landing
+       这里不摘 —— 它和最后一帧挨得太近，留到下一次 open() 开头清（那时整棵树已 hidden）。 */
+    killLandingDress();
     S.el.root.hidden = true;
     S.el.root.classList.remove('is-open', 'is-running', 'is-dragging', 'is-zoomed', 'is-zooming');
     S.el.flip.style.transform = 'none';
@@ -2846,3 +3096,4 @@
     }
   };
 })();
+

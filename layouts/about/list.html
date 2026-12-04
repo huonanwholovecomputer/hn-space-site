@@ -135,7 +135,7 @@
               </div>
               <div class="cert-paper__text">
                 <span class="cert-paper__label">查看获奖证书</span>
-                <span class="cert-paper__meta">点任一张放大</span>
+                <span class="cert-paper__meta">{{ if gt (len .) 1 }}点任一张放大{{ else }}点开看大图{{ end }}</span>
               </div>
             </div>
             {{- with $c.certsNote }}

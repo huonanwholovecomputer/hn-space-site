@@ -76,6 +76,45 @@ competitions:
         img: "/img/certs/cert-craic2026-national.webp"
         thumb: "/img/certs/cert-craic2026-national-thumb.webp"
         ar: 1.4143
+  - name: "全国大学生数学建模竞赛"
+    fullName: "2026 年高教社杯全国大学生数学建模竞赛 · 陕西赛区（本科组）"
+    icon: "math"
+    status: "省赛二等奖"
+    featured: true
+    summary: "三人组队，负责编程与数值求解：暑假集训刷了近三年真题，9 月开赛后三天内完成建模、求解与论文，获陕西赛区二等奖。"
+    timeline:
+      - date: "05-18"
+        text: "组队：三人一队，我负责编程与数值求解"
+      - date: "08-04"
+        text: "完成国赛报名；暑假集训，刷近三年真题并多次模拟"
+      - date: "09-10"
+        text: "开赛：三天内完成建模、求解与论文"
+      - date: "11-09"
+        text: "陕西赛区结果公布：省赛二等奖"
+    # 奖状还没发（赛区奖状一般由学校统一发放），证书位先空着；
+    # 到手后照机器狗那两张的格式补 certs（label / alt / img / thumb / ar）。
+  - name: "传智杯程序设计挑战赛"
+    fullName: "2026 年全国大学生计算机应用能力与数字素养大赛 · 第九届传智杯全国大学生数智创新与 AI 应用大赛 · 程序设计挑战赛（B 组）"
+    icon: "award"
+    status: "省赛三等奖 · 晋级国赛"
+    featured: true
+    summary: "班群统一组织报名：9 月 20 日官网注册，10 月 15 日通过校赛选拔拿到省赛资格，11 月 15 日参加省赛，最终获 B 组省赛三等奖并晋级全国总决赛。"
+    timeline:
+      - date: "09-20"
+        text: "班群统一组织报名，当晚在官网完成注册（B 组）"
+      - date: "10-15"
+        text: "通过校赛选拔，获得省赛资格"
+      - date: "11-15"
+        text: "省赛参赛"
+      - date: "12-03"
+        text: "省赛结果公布：B 组三等奖，晋级全国总决赛；证书开放下载，国赛报名通道开启，进入国赛备赛"
+    certsNote: "证书编号已隐去"
+    certs:
+      - label: "省赛 · 三等奖"
+        alt: "第九届传智杯全国大学生数智创新与AI应用大赛-程序设计挑战赛 B 组省赛三等奖荣誉证书：霍楠（证书编号已隐去）"
+        img: "/img/certs/cert-czb2026-provincial.webp"
+        thumb: "/img/certs/cert-czb2026-provincial-thumb.webp"
+        ar: 1.4143
   # —— 备赛中（进行中，结果未出）——
   # 小卡片只渲染 name / fullName / status / note，fullName 是官方全称（灰色小字，显示在标题上方）。
   - name: "具身智能广域挑战赛"
@@ -94,10 +133,6 @@ competitions:
     icon: "robocup"
     status: "已完赛 · 未获奖"
     note: "2026-08-23 已完赛，未获得奖项"
-  - name: "大学生数学建模竞赛"
-    icon: "math"
-    status: "已完赛，等待结果中"
-    note: "2026-09-14 已完赛，正在等待结果公布"
   - name: "ICPC 陕西省赛"
     icon: "icpc"
     status: "已参赛"

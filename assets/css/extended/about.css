@@ -390,6 +390,11 @@ html.js [data-about-row] > *.is-in {
   box-shadow: 0 8px 18px -8px rgba(5, 150, 105, 0.5);
 }
 
+.about-comp-icon--award {
+  background: linear-gradient(135deg, #818cf8 0%, #4f46e5 100%);
+  box-shadow: 0 8px 18px -8px rgba(79, 70, 229, 0.5);
+}
+
 .about-comp-icon--box {
   background: linear-gradient(135deg, #2dd4bf 0%, #0d9488 100%);
   box-shadow: 0 8px 18px -8px rgba(13, 148, 136, 0.5);

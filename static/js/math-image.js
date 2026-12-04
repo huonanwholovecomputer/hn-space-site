@@ -152,7 +152,7 @@
   var lightboxEl = null;
   var lbImg = null;
   var lbStage = null;
-  var lbState = { scale: 1, tx: 0, ty: 0 };
+  var lbState = { scale: 1, tx: 0, ty: 0, sT: 1 };
   var lbDrag = null;
   var lbPress = null;   /* {x, y, moved}：最近一次按下的起点与最大位移（用于区分点击/拖动） */
   var lbClosing = false;
@@ -535,14 +535,76 @@
       'translate(' + lbState.tx + 'px, ' + lbState.ty + 'px) scale(' + lbState.scale + ')';
   }
 
-  function zoomBy(factor) {
-    var next = Math.min(8, Math.max(0.2, lbState.scale * factor));
-    lbState.scale = next;
+  /* 滚轮 / 按钮现在都走这条平滑通道（2026-12-04 用户 m00199「一顿一顿」）：
+     事件只改目标倍率 sT，真正写 transform 的是 lbStepPump 每帧逼近一次；
+     锚点公式与证书查看器一致（光标下那点不动），两侧手感统一。 */
+  var LB_SMOOTH_RATE = 14;             /* 1/s：一格滚轮约 120–150ms 视觉到九成 */
+  var lbAnchor = { px: 0, py: 0, qx: 0, qy: 0, cx: 0, cy: 0, ok: false };
+  var lbPump = 0;                      /* rAF 句柄；0 = 没有在跑的平滑 */
+  var lbPumpLast = 0;
+
+  function lbStopPump() {
+    if (lbPump) { window.cancelAnimationFrame(lbPump); lbPump = 0; }
+  }
+
+  function lbStepPump(now) {
+    lbPump = 0;
+    if (!lbImg || !lightboxEl || lightboxEl.style.display === 'none') { lbState.sT = lbState.scale; return; }
+    var dt = lbPumpLast ? Math.min((now - lbPumpLast) / 1000, 1 / 30) : 1 / 60;
+    lbPumpLast = now;
+    var t = lbState.sT;
+    var s = lbState.scale + (t - lbState.scale) * Math.min(0.6, 1 - Math.exp(-LB_SMOOTH_RATE * dt));
+    var done = Math.abs(t - s) < (t > 1 ? 0.0015 : 0.0008);
+    if (done) s = t;
+    lbState.scale = s;
+    if (done && t === 1) {
+      lbState.tx = 0; lbState.ty = 0;        /* 回到 1：连平移一起归零，别留 0.4px 的尾巴 */
+    } else if (lbAnchor.ok) {
+      lbState.tx = lbAnchor.px - lbAnchor.cx - s * lbAnchor.qx;
+      lbState.ty = lbAnchor.py - lbAnchor.cy - s * lbAnchor.qy;
+    }
     applyView();
+    if (!done) lbPump = window.requestAnimationFrame(lbStepPump);
+  }
+
+  /* 以屏幕上的 (px,py) 为锚点缩放到目标倍率（平滑；减少动态时一格到位）*/
+  function lbZoomTo(next, px, py) {
+    if (!lbImg) return;
+    var ns = Math.min(8, Math.max(0.2, next));
+    var box = lbLayoutBox();
+    if (reduceMotion()) {                    /* 减少动态：没有过渡，直接落位 */
+      lbStopPump();
+      var old = lbState.scale;
+      if (box && ns !== 1) {
+        lbState.tx = px - box.cx - (ns / old) * (px - box.cx - lbState.tx);
+        lbState.ty = py - box.cy - (ns / old) * (py - box.cy - lbState.ty);
+      } else if (ns === 1) { lbState.tx = 0; lbState.ty = 0; }
+      lbState.scale = ns;
+      lbState.sT = ns;
+      applyView();
+      return;
+    }
+    lbState.sT = ns;
+    if (box) {
+      lbAnchor.cx = box.cx; lbAnchor.cy = box.cy;
+      lbAnchor.px = px; lbAnchor.py = py;
+      lbAnchor.qx = (px - box.cx - lbState.tx) / lbState.scale;
+      lbAnchor.qy = (py - box.cy - lbState.ty) / lbState.scale;
+      lbAnchor.ok = true;
+    } else {
+      lbAnchor.ok = false;
+    }
+    if (!lbPump) { lbPumpLast = 0; lbPump = window.requestAnimationFrame(lbStepPump); }
+  }
+
+  function zoomBy(factor) {
+    lbZoomTo(lbState.sT * factor, window.innerWidth / 2, window.innerHeight / 2);
   }
 
   function resetView() {
+    lbStopPump();
     lbState.scale = 1;
+    lbState.sT = 1;
     lbState.tx = 0;
     lbState.ty = 0;
     applyView();
@@ -648,9 +710,10 @@
       if (!lightboxEl || lightboxEl.style.display === 'none') return;
       if (!e.target.closest || !e.target.closest('.math-lightbox')) return;
       e.preventDefault();
-      var delta = -Math.sign(e.deltaY); /* 上滚放大，下滚缩小 */
-      var factor = delta > 0 ? 1.15 : 1 / 1.15;
-      zoomBy(factor);
+      /* 只改目标倍率：真正的缩放由 lbStepPump 每帧逼近（一格滚轮 = 一段连续变化，不是一级台阶）*/
+      var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      var k = Math.exp(-dy * (e.ctrlKey ? 0.010 : 0.0016));
+      lbZoomTo(lbState.sT * k, e.clientX, e.clientY);
     }, { passive: false });
 
     /* 指针跟踪：同时支持单指平移与双指捏合缩放（移动端 pinch zoom） */
@@ -675,12 +738,16 @@
       var ids = Object.keys(lbPointers);
       if (ids.length === 2) {
         /* 进入双指捏合：记录距离与基准缩放，暂停单指平移 */
+        lbStopPump();                       /* 手指接管：停掉滚轮平滑，别两条通道抢同一个 transform */
+        lbState.sT = lbState.scale;
         lbPinchDist = dist2Pointer(ids[0], ids[1]);
         lbPinchScale = lbState.scale;
         lbDrag = null;
       } else {
         /* 记录平移起点。能移动多少由 clampPan 决定：图片小于视口时位移恒为 0，
            所以"图片不大时拖动没效果"是自然结果，不需要额外开关。 */
+        lbStopPump();                       /* 拖动也接管平移（sT 钉在当前值），否则平滑会每帧把位移拽回去 */
+        lbState.sT = lbState.scale;
         lbDrag = { x: e.clientX, y: e.clientY, tx: lbState.tx, ty: lbState.ty };
       }
       /* 合成事件/异常指针会让 setPointerCapture 抛错，别因此中断整个按下流程 */
@@ -753,7 +820,8 @@
     document.addEventListener('dblclick', function (e) {
       if (!lightboxEl || lightboxEl.style.display === 'none') return;
       if (!e.target.closest('.math-lb-stage')) return;
-      if (lbState.scale > 1) { resetView(); } else { zoomBy(2); }
+      if (lbState.scale > 1 || lbState.sT > 1) { resetView(); }
+      else { lbZoomTo(2, e.clientX, e.clientY); }   /* 锚在双击那一点：放大时盯着的位置不漂 */
     });
 
     /* 视口尺寸变化后重算一次位移上界，避免放大状态下窗口变小把图片挤出画面 */

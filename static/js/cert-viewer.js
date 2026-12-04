@@ -856,8 +856,14 @@
          用默认的 50/86 收它，一抓就会被压回 86°，肉眼就是"跳一下"。 */
       softX: DRAG_SOFT_X, hardX: DRAG_HARD_X, softY: DRAG_SOFT_Y, hardY: DRAG_HARD_Y
     },
-    /* 缩放：s = 倍数，x/y = 相对卡片中心的平移（px）。滚轮 / 双指 / 双击都写这三个数。 */
-    zoom: { s: 1, x: 0, y: 0 },
+    /* 缩放：s = 倍数，x/y = 相对卡片中心的平移（px）。滚轮 / 双指 / 双击都写这三个数。
+       sT = 滚轮那条平滑通道的**目标倍率**（2026-12-04）：滚轮只改 sT，s 每帧按指数逼近，
+       所以一格滚轮不再是"啪"地跳一格，而是一小段连续的放大/缩小。双击 tween 与双指捏合
+       都不走这条通道（它们本来就连续），起手时把 sT 钉到当前 s，免得两条通道抢方向盘。 */
+    zoom: { s: 1, x: 0, y: 0, sT: 1 },
+    /* 滚轮缩放的锚点快照：px/py = 屏幕上的光标点，qx/qy = 该点在**纸自己的坐标**里的位置。
+       每帧按 q 反解 x/y，光标下面压着的那行字全程不动（和双击 tween 用的是同一个公式）。 */
+    zA: { px: 0, py: 0, qx: 0, qy: 0 },
     /* 双击缩放的自然过渡（2026-11-01 用户 m00001 第①条）。t = 已走 ms，dur = 总时长，
        s0/s1 = 起止倍率，px/py = 屏幕上的锚点，qx/qy = 锚点在**纸自己的坐标**里的位置。
        只有双击放大/复原走这条 tween；滚轮与双指永远是"手到即到"，一落手就把 on 清掉。 */
@@ -1880,7 +1886,7 @@
         setTr(S.el.press, 'none');
         setTr(S.el.zoom, 'none');
         S.press.y = 0; S.press.v = 0; S.press.on = false;
-        S.zoom.s = 1; S.zoom.x = 0; S.zoom.y = 0;
+        S.zoom.s = 1; S.zoom.x = 0; S.zoom.y = 0; S.zoom.sT = 1;
         if (S.zoomAnim) S.zoomAnim.on = false;
         S.__zoomed = false;
       }
@@ -2546,7 +2552,7 @@
     var dt = Math.min((now - S.last) / 1000, 1 / 30);
     S.last = now;
     S.dt = dt;
-    if (!S.reduced) stepPhysics(dt);
+    if (!S.reduced) { stepPhysics(dt); stepSmoothZoom(dt); }
     /* 减少动态时也要 render：缩放（滚轮/双指/双击）与影子都靠它落 transform */
     render();
   }
@@ -2617,6 +2623,7 @@
   function resetZoom() {
     S.zoomAnim.on = false;             /* 复位也取消 tween：否则下一步会被"还在路上"的动画写回来 */
     S.zoom.s = 1; S.zoom.x = 0; S.zoom.y = 0;
+    S.zoom.sT = 1;                     /* 滚轮平滑通道的目标也归 1，否则下一帧又被拉回去 */
   }
 
   /* ---------- 缩放：双击的自然过渡（2026-11-01 用户 m00001 第①条）----------
@@ -2634,12 +2641,17 @@
      优先级：滚轮 / 双指 / 再次按下都会**立刻取消 tween**，从当前倍率接着算 ——
      任何时候手都比动画高。减少动态（S.reduced）⇒ 退回老行为，一帧到位。 */
   var ZOOM_TWEEN_IN = 340, ZOOM_TWEEN_OUT = 300;
+  /* 滚轮平滑通道的收敛速率（1/s，2026-12-04 用户 m00199「一顿一顿」那条）：
+     s += (sT - s) * (1 - e^(-rate·dt))。14 的观感 = 一格滚轮的新增量约 120–150ms 视觉到九成，
+     跟手又不飘；调大更跟手但发硬，调小更顺但拖。 */
+  var ZOOM_SMOOTH_RATE = 14;
 
   function animateZoomTo(next, px, py) {
     /* 退场中不许起缩放过渡（2026-11-01 用户 m00271 的"状态冲突"）：
        浮层已经在往页面里缩，这时再叠一条把纸放大的 tween，两条动画一起写同一张纸。 */
     if (!S.open) return;
     var z = S.zoom;
+    z.sT = z.s;               /* 双击接管：滚轮那条平滑通道把目标钉在当前值，别跟 tween 抢 */
     var ns = clamp(next, 1, ZOOM_MAX);
     if (ns <= 1.01) ns = 1;
     if (S.reduced) { S.zoomAnim.on = false; zoomAt(ns, px, py); return; }
@@ -2674,16 +2686,48 @@
     }
   }
 
+  /* 滚轮：**只写目标倍率 sT**，真正的 s 由 stepSmoothZoom 每帧逼近 ——
+     以前这里是 zoomAt(S.zoom.s * k) 一格到位，一格滚轮就是一级台阶（用户说的「一顿一顿」）。
+     锚点在事件里拍一次快照（光标下那点在纸坐标里的位置 q），之后每帧按 q 反解平移。 */
   function onWheel(e) {
     if (!S.open) return;
     if (e.target.closest && e.target.closest('[data-act]')) return;
     e.preventDefault();                       /* 页面不滚、Lenis 也别接管 */
-    S.zoomAnim.on = false;                    /* 滚轮永远优先：从 tween 的当前倍率接着算，不跳 */
+    S.zoomAnim.on = false;                    /* tween 让位：sT 从当前 s 起算由 stepSmoothZoom 收敛 */
     /* deltaMode 1 = 按行滚（Firefox 常见），先换算成像素 */
     var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
     /* 触控板捏合（浏览器以 ctrlKey=true 的 wheel 送来）delta 很小，步长要放大 */
     var k = Math.exp(-dy * (e.ctrlKey ? 0.010 : 0.0016));
-    zoomAt(S.zoom.s * k, e.clientX, e.clientY);
+    var z = S.zoom;
+    var target = clamp(z.sT * k, 1, ZOOM_MAX);
+    if (S.reduced) {                          /* 减少动态：没有过渡，一格到位 */
+      zoomAt(target, e.clientX, e.clientY);
+      z.sT = z.s;
+      return;
+    }
+    z.sT = target;
+    var c = flipCenter();
+    S.zA.px = e.clientX; S.zA.py = e.clientY;
+    S.zA.qx = (e.clientX - c.x - z.x) / z.s;
+    S.zA.qy = (e.clientY - c.y - z.y) / z.s;
+  }
+
+  /* 滚轮平滑通道：每帧把 s 往 sT 推一小步（指数逼近，对数空间里观感更均匀）。
+     停手后误差 < 1e-3 就 snap 到目标；回到 1 时连平移一起归零，避免留 2.5999 / 0.4px 的尾巴。 */
+  function stepSmoothZoom(dt) {
+    var z = S.zoom;
+    if (z.s === z.sT) return;
+    var f = Math.min(0.6, 1 - Math.exp(-ZOOM_SMOOTH_RATE * dt));
+    z.s += (z.sT - z.s) * f;
+    if (Math.abs(z.sT - z.s) < (z.sT > 1 ? 0.0015 : 0.0008)) z.s = z.sT;
+    if (z.s <= 1.0005 && z.sT <= 1) {
+      z.s = 1; z.x = 0; z.y = 0; z.sT = 1;
+    } else {
+      var c = flipCenter();
+      z.x = S.zA.px - c.x - z.s * S.zA.qx;
+      z.y = S.zA.py - c.y - z.s * S.zA.qy;
+      clampPan();
+    }
   }
 
   /* ---------- 指针 ---------- */
@@ -2691,6 +2735,7 @@
     var ids = Object.keys(S.ptrs);
     var a = S.ptrs[ids[0]], b = S.ptrs[ids[1]];
     S.zoomAnim.on = false;      /* 双指落下就接管双击那条 tween（快照的 s0/x0/y0 取当前值） */
+    S.zoom.sT = S.zoom.s;       /* 同理接管滚轮的平滑通道：手指是最高优先级，不许被目标倍率拽走 */
     S.pinch.on = true;
     S.pinch.d0 = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
     S.pinch.cx0 = (a.x + b.x) / 2;
@@ -2766,6 +2811,8 @@
     if (S.reduced) return;     /* 减少动态：可以缩放，但不转 */
 
     S.drag.on = true;
+    /* 拖动接管平移：滚轮平滑通道到此为止（sT 钉在当前 s），否则每帧反解锚点会把手指拖出来的位移拽回去 */
+    S.zoom.sT = S.zoom.s;
     S.drag.id = e.pointerId;
     S.drag.lx = e.clientX; S.drag.ly = e.clientY;
     S.drag.lt = performance.now();

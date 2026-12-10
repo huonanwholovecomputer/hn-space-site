@@ -1,0 +1,504 @@
+/* ============================================================================
+   可切换配色方案（palettes）
+   ----------------------------------------------------------------------------
+   入口：导航栏调色板按钮 → static/js/palette.js 给 <html> 挂 data-palette="<id>"；
+         head 里的内联脚本在首帧前就按 localStorage 还原，不会先亮一帧默认色。
+   默认（无 data-palette）＝站点原来的蓝色，任何一条规则都不生效。
+
+   7 套方案来自「7 组网页配色设计」，统一按 60 / 30 / 10 拆分，并映射到本站的
+   设计 token（--theme / --entry / --primary / --content / --secondary /
+   --home-* 一整套）：
+     60% → --theme（页面底色）+ --home-hero-bg（页头泛光）+ --home-grid
+     30% → --primary / --content / --home-heading（文字与结构线）
+     10% → --home-accent（链接 hover、焦点框、选区、按钮高亮）
+
+   两处刻意的偏离，都是为了「网页上能用」而非「色卡好看」：
+   1. 60% 不整片铺满原色——页面底色取 22% 混白（深色模式 14% 混黑），
+      原色留给页头泛光，否则满屏高饱和根本没法读正文。
+   2. 10% 在浅色下会压暗到 4.6:1 对比度（如酸柠黄 → 橄榄绿 #6E7922），
+      否则浅黄当链接色等于隐形；深色模式下才用原色。
+
+   每个块里的数值都是按上面规则推导并校验过对比度的（正文 ≥ 6.8:1、
+   次要文字 ≥ 4.3:1、强调色 ≥ 4.6:1），可以直接手改，改完对照一下就行。
+   新增一套：抄一个 :root[data-palette="xxx"] 块（浅色 + 深色两个），
+   再到 palette.js 的 LIST 里加一行（id / 名字 / 三个色值）即可。
+   ============================================================================ */
+
+/* 冰蓝 —— 轻盈·空灵　60 #74C7F5 · 30 #1A45B8 · 10 #FF6B9D */
+:root[data-palette="ice"] {
+  --theme:#E0F3FD; --entry:#FBFDFF; --border:#D5EEFC; --tertiary:#C5E7FB;
+  --primary:#183FA6; --content:#1A45B8; --secondary:#466CC7; --code-bg:#F1F9FE;
+  --home-card:#FBFDFF; --home-heading:#183FA6; --home-text:#1A45B8;
+  --home-muted:#466CC7; --home-faint:#6B8CD4; --home-border:#D5EEFC;
+  --home-accent:#B95076; --home-accent-strong:#944261;
+  --home-accent-soft:rgba(185, 80, 118, 0.10); --home-accent-line:rgba(185, 80, 118, 0.26);
+  --home-hero-bg:
+    radial-gradient(1200px 520px at 86% -12%, rgba(116, 199, 245, 0.34), transparent 62%),
+    radial-gradient(900px 440px at -8% 112%, rgba(255, 107, 157, 0.13), transparent 56%),
+    linear-gradient(180deg, rgba(116, 199, 245, 0.16) 0%, var(--theme) 100%);
+  --home-hero-wash:rgba(116, 199, 245, 0.34); --home-grid:rgba(116, 199, 245, 0.12);
+  --ds-grid-rgb:116, 199, 245;
+  --pal-c60:#74C7F5; --pal-c30:#1A45B8; --pal-c10:#FF6B9D;
+}
+
+:root[data-palette="ice"][data-theme="dark"] {
+  --theme:#0C152A; --entry:#0E1C3E; --border:#102355; --tertiary:#122966;
+  --primary:#7ACAF5; --content:#74C7F5; --secondary:#4C82A6; --code-bg:#0F204B;
+  --home-card:#0E1C3E; --home-heading:#7ACAF5; --home-text:#74C7F5;
+  --home-muted:#4C82A6; --home-faint:#3A6485; --home-border:#102355;
+  --home-accent:#FF6B9D; --home-accent-strong:#FF7CA8;
+  --home-accent-soft:rgba(255, 107, 157, 0.14); --home-accent-line:rgba(255, 107, 157, 0.32);
+  --home-hero-bg:
+    radial-gradient(1200px 520px at 86% -12%, rgba(116, 199, 245, 0.20), transparent 62%),
+    radial-gradient(900px 440px at -8% 112%, rgba(255, 107, 157, 0.08), transparent 56%),
+    linear-gradient(180deg, rgba(116, 199, 245, 0.07) 0%, var(--theme) 100%);
+  --home-hero-wash:rgba(116, 199, 245, 0.20); --home-grid:rgba(116, 199, 245, 0.07);
+  --ds-grid-rgb:122, 202, 245;
+  --pal-c60:#74C7F5; --pal-c30:#1A45B8; --pal-c10:#FF6B9D;
+}
+
+/* 翡翠 —— 深邃·精密　60 #0F524C · 30 #1E7E74 · 10 #FF5A1F */
+:root[data-palette="emerald"] {
+  --theme:#CAD9D8; --entry:#F8FAFA; --border:#B7CBC9; --tertiary:#9AB6B4;
+  --primary:#133F3E; --content:#154A48; --secondary:#3A6765; --code-bg:#E7EEED;
+  --home-card:#F8FAFA; --home-heading:#133F3E; --home-text:#154A48;
+  --home-muted:#3A6765; --home-faint:#5C8280; --home-border:#B7CBC9;
+  --home-accent:#C6481C; --home-accent-strong:#9E3C1B;
+  --home-accent-soft:rgba(198, 72, 28, 0.10); --home-accent-line:rgba(198, 72, 28, 0.26);
+  --home-hero-bg:
+    radial-gradient(1200px 520px at 86% -12%, rgba(15, 82, 76, 0.34), transparent 62%),
+    radial-gradient(900px 440px at -8% 112%, rgba(255, 90, 31, 0.13), transparent 56%),
+    linear-gradient(180deg, rgba(15, 82, 76, 0.16) 0%, var(--theme) 100%);
+  --home-hero-wash:rgba(15, 82, 76, 0.34); --home-grid:rgba(15, 82, 76, 0.12);
+  --ds-grid-rgb:15, 82, 76;
+  --pal-c60:#0F524C; --pal-c30:#1E7E74; --pal-c10:#FF5A1F;
+}
+
+:root[data-palette="emerald"][data-theme="dark"] {
+  --theme:#0D1D21; --entry:#0F2A2C; --border:#123A3A; --tertiary:#144644;
+  --primary:#B4C9C7; --content:#9AB6B3; --secondary:#6C8484; --code-bg:#113334;
+  --home-card:#0F2A2C; --home-heading:#B4C9C7; --home-text:#9AB6B3;
+  --home-muted:#6C8484; --home-faint:#526868; --home-border:#123A3A;
+  --home-accent:#FF5A1F; --home-accent-strong:#FF8B61;
+  --home-accent-soft:rgba(255, 90, 31, 0.14); --home-accent-line:rgba(255, 90, 31, 0.32);
+  --home-hero-bg:
+    radial-gradient(1200px 520px at 86% -12%, rgba(15, 82, 76, 0.20), transparent 62%),
+    radial-gradient(900px 440px at -8% 112%, rgba(255, 90, 31, 0.08), transparent 56%),
+    linear-gradient(180deg, rgba(15, 82, 76, 0.07) 0%, var(--theme) 100%);
+  --home-hero-wash:rgba(15, 82, 76, 0.20); --home-grid:rgba(15, 82, 76, 0.07);
+  --ds-grid-rgb:180, 201, 199;
+  --pal-c60:#0F524C; --pal-c30:#1E7E74; --pal-c10:#FF5A1F;
+}
+
+/* 森林 —— 复古·鲜活　60 #3EA358 · 30 #1A47B8 · 10 #E4FA32 */
+:root[data-palette="forest"] {
+  --theme:#D5EBDA; --entry:#F9FCFA; --border:#C5E3CD; --tertiary:#AED8B9;
+  --primary:#173B94; --content:#1943AD; --secondary:#4167B7; --code-bg:#ECF6EE;
+  --home-card:#F9FCFA; --home-heading:#173B94; --home-text:#1943AD;
+  --home-muted:#4167B7; --home-faint:#6587BF; --home-border:#C5E3CD;
+  --home-accent:#6E7922; --home-accent-strong:#58621F;
+  --home-accent-soft:rgba(110, 121, 34, 0.10); --home-accent-line:rgba(110, 121, 34, 0.26);
+  --home-hero-bg:
+    radial-gradient(1200px 520px at 86% -12%, rgba(62, 163, 88, 0.34), transparent 62%),
+    radial-gradient(900px 440px at -8% 112%, rgba(228, 250, 50, 0.13), transparent 56%),
+    linear-gradient(180deg, rgba(62, 163, 88, 0.16) 0%, var(--theme) 100%);
+  --home-hero-wash:rgba(62, 163, 88, 0.34); --home-grid:rgba(62, 163, 88, 0.12);
+  --ds-grid-rgb:62, 163, 88;
+  --pal-c60:#3EA358; --pal-c30:#1A47B8; --pal-c10:#E4FA32;
+}
+
+:root[data-palette="forest"][data-theme="dark"] {
+  --theme:#0C152A; --entry:#0E1C3E; --border:#102455; --tertiary:#122A66;
+  --primary:#96CDA4; --content:#73BC86; --secondary:#528769; --code-bg:#0F214B;
+  --home-card:#0E1C3E; --home-heading:#96CDA4; --home-text:#73BC86;
+  --home-muted:#528769; --home-faint:#3F6958; --home-border:#102455;
+  --home-accent:#E4FA32; --home-accent-strong:#E4FA32;
+  --home-accent-soft:rgba(228, 250, 50, 0.14); --home-accent-line:rgba(228, 250, 50, 0.32);
+  --home-hero-bg:
+    radial-gradient(1200px 520px at 86% -12%, rgba(62, 163, 88, 0.20), transparent 62%),
+    radial-gradient(900px 440px at -8% 112%, rgba(228, 250, 50, 0.08), transparent 56%),
+    linear-gradient(180deg, rgba(62, 163, 88, 0.07) 0%, var(--theme) 100%);
+  --home-hero-wash:rgba(62, 163, 88, 0.20); --home-grid:rgba(62, 163, 88, 0.07);
+  --ds-grid-rgb:150, 205, 164;
+  --pal-c60:#3EA358; --pal-c30:#1A47B8; --pal-c10:#E4FA32;
+}
+
+/* 雾蓝 —— 极简·冷峻　60 #D2E2EE · 30 #15294A · 10 #FF2414 */
+:root[data-palette="mist"] {
+  --theme:#F5F9FB; --entry:#FEFEFE; --border:#F2F6FA; --tertiary:#ECF3F8;
+  --primary:#15294A; --content:#15294A; --secondary:#68768C; --code-bg:#FAFCFD;
+  --home-card:#FEFEFE; --home-heading:#15294A; --home-text:#15294A;
+  --home-muted:#68768C; --home-faint:#8894A5; --home-border:#F2F6FA;
+  --home-accent:#E42214; --home-accent-strong:#B91E14;
+  --home-accent-soft:rgba(228, 34, 20, 0.10); --home-accent-line:rgba(228, 34, 20, 0.26);
+  --home-hero-bg:
+    radial-gradient(1200px 520px at 86% -12%, rgba(210, 226, 238, 0.34), transparent 62%),
+    radial-gradient(900px 440px at -8% 112%, rgba(255, 36, 20, 0.13), transparent 56%),
+    linear-gradient(180deg, rgba(210, 226, 238, 0.16) 0%, var(--theme) 100%);
+  --home-hero-wash:rgba(210, 226, 238, 0.34); --home-grid:rgba(210, 226, 238, 0.12);
+  --ds-grid-rgb:210, 226, 238;
+  --pal-c60:#D2E2EE; --pal-c30:#15294A; --pal-c10:#FF2414;
+}
+
+:root[data-palette="mist"][data-theme="dark"] {
+  --theme:#0C111B; --entry:#0D1421; --border:#0E1829; --tertiary:#101B2E;
+  --primary:#D2E2EE; --content:#D2E2EE; --secondary:#707A85; --code-bg:#0E1726;
+  --home-card:#0D1421; --home-heading:#D2E2EE; --home-text:#D2E2EE;
+  --home-muted:#707A85; --home-faint:#555F69; --home-border:#0E1829;
+  --home-accent:#FF2414; --home-accent-strong:#FF7B72;
+  --home-accent-soft:rgba(255, 36, 20, 0.14); --home-accent-line:rgba(255, 36, 20, 0.32);
+  --home-hero-bg:
+    radial-gradient(1200px 520px at 86% -12%, rgba(210, 226, 238, 0.20), transparent 62%),
+    radial-gradient(900px 440px at -8% 112%, rgba(255, 36, 20, 0.08), transparent 56%),
+    linear-gradient(180deg, rgba(210, 226, 238, 0.07) 0%, var(--theme) 100%);
+  --home-hero-wash:rgba(210, 226, 238, 0.20); --home-grid:rgba(210, 226, 238, 0.07);
+  --ds-grid-rgb:210, 226, 238;
+  --pal-c60:#D2E2EE; --pal-c30:#15294A; --pal-c10:#FF2414;
+}
+
+/* 薄荷 —— 硬核·潮流　60 #CBF1E0 · 30 #0E3B32 · 10 #7B3FF2 */
+:root[data-palette="mint"] {
+  --theme:#F4FCF8; --entry:#FDFFFE; --border:#EFFBF6; --tertiary:#E9F9F2;
+  --primary:#0E3B32; --content:#0E3B32; --secondary:#5C7D75; --code-bg:#FAFEFC;
+  --home-card:#FDFFFE; --home-heading:#0E3B32; --home-text:#0E3B32;
+  --home-muted:#5C7D75; --home-faint:#7F9A93; --home-border:#EFFBF6;
+  --home-accent:#7B3FF2; --home-accent-strong:#6E39D9;
+  --home-accent-soft:rgba(123, 63, 242, 0.10); --home-accent-line:rgba(123, 63, 242, 0.26);
+  --home-hero-bg:
+    radial-gradient(1200px 520px at 86% -12%, rgba(203, 241, 224, 0.34), transparent 62%),
+    radial-gradient(900px 440px at -8% 112%, rgba(123, 63, 242, 0.13), transparent 56%),
+    linear-gradient(180deg, rgba(203, 241, 224, 0.16) 0%, var(--theme) 100%);
+  --home-hero-wash:rgba(203, 241, 224, 0.34); --home-grid:rgba(203, 241, 224, 0.12);
+  --ds-grid-rgb:203, 241, 224;
+  --pal-c60:#CBF1E0; --pal-c30:#0E3B32; --pal-c10:#7B3FF2;
+}
+
+:root[data-palette="mint"][data-theme="dark"] {
+  --theme:#0B1317; --entry:#0B191B; --border:#0C1F1F; --tertiary:#0C2422;
+  --primary:#CBF1E0; --content:#CBF1E0; --secondary:#687F79; --code-bg:#0B1D1E;
+  --home-card:#0B191B; --home-heading:#CBF1E0; --home-text:#CBF1E0;
+  --home-muted:#687F79; --home-faint:#4F625F; --home-border:#0C1F1F;
+  --home-accent:#9160F4; --home-accent-strong:#B492F8;
+  --home-accent-soft:rgba(123, 63, 242, 0.14); --home-accent-line:rgba(123, 63, 242, 0.32);
+  --home-hero-bg:
+    radial-gradient(1200px 520px at 86% -12%, rgba(203, 241, 224, 0.20), transparent 62%),
+    radial-gradient(900px 440px at -8% 112%, rgba(123, 63, 242, 0.08), transparent 56%),
+    linear-gradient(180deg, rgba(203, 241, 224, 0.07) 0%, var(--theme) 100%);
+  --home-hero-wash:rgba(203, 241, 224, 0.20); --home-grid:rgba(203, 241, 224, 0.07);
+  --ds-grid-rgb:203, 241, 224;
+  --pal-c60:#CBF1E0; --pal-c30:#0E3B32; --pal-c10:#7B3FF2;
+}
+
+/* 烈焰 —— 炽热·撞色　60 #FF5200 · 30 #122347 · 10 #00D4FF */
+:root[data-palette="flame"] {
+  --theme:#FFD9C7; --entry:#FFFAF7; --border:#FFCBB2; --tertiary:#FFB694;
+  --primary:#122347; --content:#122347; --secondary:#676475; --code-bg:#FFEEE6;
+  --home-card:#FFFAF7; --home-heading:#122347; --home-text:#122347;
+  --home-muted:#676475; --home-faint:#8B8088; --home-border:#FFCBB2;
+  --home-accent:#057D98; --home-accent-strong:#06657B;
+  --home-accent-soft:rgba(5, 125, 152, 0.10); --home-accent-line:rgba(5, 125, 152, 0.26);
+  --home-hero-bg:
+    radial-gradient(1200px 520px at 86% -12%, rgba(255, 82, 0, 0.34), transparent 62%),
+    radial-gradient(900px 440px at -8% 112%, rgba(0, 212, 255, 0.13), transparent 56%),
+    linear-gradient(180deg, rgba(255, 82, 0, 0.16) 0%, var(--theme) 100%);
+  --home-hero-wash:rgba(255, 82, 0, 0.34); --home-grid:rgba(255, 82, 0, 0.12);
+  --ds-grid-rgb:255, 82, 0;
+  --pal-c60:#FF5200; --pal-c30:#122347; --pal-c10:#00D4FF;
+}
+
+:root[data-palette="flame"][data-theme="dark"] {
+  --theme:#0B101A; --entry:#0C1321; --border:#0D1628; --tertiary:#0E182D;
+  --primary:#FFA77D; --content:#FF874F; --secondary:#B4633F; --code-bg:#0D1425;
+  --home-card:#0C1321; --home-heading:#FFA77D; --home-text:#FF874F;
+  --home-muted:#B4633F; --home-faint:#894E35; --home-border:#0D1628;
+  --home-accent:#00D4FF; --home-accent-strong:#00D4FF;
+  --home-accent-soft:rgba(0, 212, 255, 0.14); --home-accent-line:rgba(0, 212, 255, 0.32);
+  --home-hero-bg:
+    radial-gradient(1200px 520px at 86% -12%, rgba(255, 82, 0, 0.20), transparent 62%),
+    radial-gradient(900px 440px at -8% 112%, rgba(0, 212, 255, 0.08), transparent 56%),
+    linear-gradient(180deg, rgba(255, 82, 0, 0.07) 0%, var(--theme) 100%);
+  --home-hero-wash:rgba(255, 82, 0, 0.20); --home-grid:rgba(255, 82, 0, 0.07);
+  --ds-grid-rgb:255, 167, 125;
+  --pal-c60:#FF5200; --pal-c30:#122347; --pal-c10:#00D4FF;
+}
+
+/* 晨雾 —— 清新·明快　60 #C9E2F6 · 30 #038DEC · 10 #F5A623 */
+:root[data-palette="dawn"] {
+  --theme:#F3F9FD; --entry:#FDFEFF; --border:#EFF6FC; --tertiary:#E8F3FB;
+  --primary:#074F83; --content:#065A95; --secondary:#377AAA; --code-bg:#FAFCFE;
+  --home-card:#FDFEFF; --home-heading:#074F83; --home-text:#065A95;
+  --home-muted:#377AAA; --home-faint:#6498BE; --home-border:#EFF6FC;
+  --home-accent:#9B6B1D; --home-accent-strong:#7C571B;
+  --home-accent-soft:rgba(155, 107, 29, 0.10); --home-accent-line:rgba(155, 107, 29, 0.26);
+  --home-hero-bg:
+    radial-gradient(1200px 520px at 86% -12%, rgba(201, 226, 246, 0.34), transparent 62%),
+    radial-gradient(900px 440px at -8% 112%, rgba(245, 166, 35, 0.13), transparent 56%),
+    linear-gradient(180deg, rgba(201, 226, 246, 0.16) 0%, var(--theme) 100%);
+  --home-hero-wash:rgba(201, 226, 246, 0.34); --home-grid:rgba(201, 226, 246, 0.12);
+  --ds-grid-rgb:201, 226, 246;
+  --pal-c60:#C9E2F6; --pal-c30:#038DEC; --pal-c10:#F5A623;
+}
+
+:root[data-palette="dawn"][data-theme="dark"] {
+  --theme:#091F31; --entry:#082E4B; --border:#07406A; --tertiary:#064D80;
+  --primary:#C9E2F6; --content:#C9E2F6; --secondary:#6D8598; --code-bg:#08395D;
+  --home-card:#082E4B; --home-heading:#C9E2F6; --home-text:#C9E2F6;
+  --home-muted:#6D8598; --home-faint:#51687B; --home-border:#07406A;
+  --home-accent:#F5A623; --home-accent-strong:#F5A623;
+  --home-accent-soft:rgba(245, 166, 35, 0.14); --home-accent-line:rgba(245, 166, 35, 0.32);
+  --home-hero-bg:
+    radial-gradient(1200px 520px at 86% -12%, rgba(201, 226, 246, 0.20), transparent 62%),
+    radial-gradient(900px 440px at -8% 112%, rgba(245, 166, 35, 0.08), transparent 56%),
+    linear-gradient(180deg, rgba(201, 226, 246, 0.07) 0%, var(--theme) 100%);
+  --home-hero-wash:rgba(201, 226, 246, 0.20); --home-grid:rgba(201, 226, 246, 0.07);
+  --ds-grid-rgb:201, 226, 246;
+  --pal-c60:#C9E2F6; --pal-c30:#038DEC; --pal-c10:#F5A623;
+}
+
+
+/* ============================================================
+   配色切换 · 按钮与面板
+   ------------------------------------------------------------
+   JS：static/js/palette.js（建面板、存偏好、给 <html> 挂 data-palette）
+   本文件的 token 部分由 60/30/10 规则推导：60% 为页面底色与 hero 泛光、
+   30% 为主文字与结构、10% 为强调色（链接/hover/选框）。
+   ============================================================ */
+
+/* ---------- 导航里的按钮：与主题按钮同款尺寸与手感 ---------- */
+.palette-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.palette-toggle {
+  padding: 0 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  color: var(--secondary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: color 0.2s ease, transform 0.2s var(--home-ease-out, ease-out);
+}
+
+.palette-toggle:hover,
+.palette-toggle[aria-expanded="true"] {
+  color: var(--home-accent);
+}
+
+.palette-toggle:active {
+  transform: scale(0.92);
+}
+
+.palette-toggle svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+
+/* 当前配色的小圆点：按钮右下角挂一颗，让"正在用哪套"一眼可见 */
+.palette-toggle::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--home-accent);
+  box-shadow: 0 0 0 2px var(--home-card);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.2s ease, transform 0.2s var(--home-ease-out, ease-out);
+}
+
+html[data-palette] .palette-toggle::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* ---------- 面板 ---------- */
+.palette-pop {
+  position: fixed;
+  z-index: 945; /* 高于悬浮导航(90)、特效面板(940)，低于灯箱(9999) */
+  width: 328px;
+  max-width: calc(100vw - 28px);
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--home-card);
+  border: 1px solid var(--home-border);
+  box-shadow: var(--home-shadow-lg);
+  font-family: var(--home-font-display);
+  color: var(--home-text);
+  /* 出场：从按钮方向（右上）展开 */
+  transform-origin: 100% 0;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.97);
+  visibility: hidden;
+  transition:
+    opacity 160ms ease,
+    transform 220ms var(--home-ease-out, ease-out),
+    visibility 0s linear 220ms;
+}
+
+.palette-pop.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  visibility: visible;
+  transition:
+    opacity 160ms ease,
+    transform 220ms var(--home-ease-out, ease-out),
+    visibility 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palette-pop,
+  .palette-pop.is-open {
+    transition: none;
+  }
+}
+
+.palette-pop__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--home-border);
+}
+
+.palette-pop__title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--home-heading);
+}
+
+.palette-pop__ratio {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--home-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.palette-pop__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0 4px;
+}
+
+/* ---------- 单个方案：三色条 + 名字 ---------- */
+.palette-item {
+  display: grid;
+  grid-template-columns: 1fr auto 16px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 8px 8px 9px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.palette-item:hover {
+  background: var(--home-accent-soft);
+}
+
+.palette-item[aria-checked="true"] {
+  border-color: var(--home-accent-line);
+  background: var(--home-accent-soft);
+}
+
+.palette-item:focus-visible {
+  outline: 2px solid var(--home-accent);
+  outline-offset: 1px;
+}
+
+.palette-item__bar {
+  display: flex;
+  height: 20px;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.palette-item__bar i {
+  display: block;
+  height: 100%;
+}
+
+.palette-item__bar i:nth-child(1) {
+  width: 60%;
+}
+
+.palette-item__bar i:nth-child(2) {
+  width: 30%;
+}
+
+.palette-item__bar i:nth-child(3) {
+  width: 10%;
+}
+
+.palette-item__name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--home-text);
+}
+
+.palette-item[aria-checked="true"] .palette-item__name {
+  color: var(--home-heading);
+}
+
+.palette-item__tick {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--home-accent);
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.16s ease, transform 0.2s var(--home-ease-out, ease-out);
+}
+
+.palette-item[aria-checked="true"] .palette-item__tick {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.palette-item__tick svg {
+  width: 10px;
+  height: 10px;
+  display: block;
+}
+
+.palette-pop__foot {
+  margin: 6px 2px 0;
+  padding-top: 9px;
+  border-top: 1px solid var(--home-border);
+  font-size: 0.68rem;
+  line-height: 1.5;
+  color: var(--home-faint);
+}
+
+/* 手机：面板改为贴底整宽，避免从右上角展开时超出屏幕 */
+@media screen and (max-width: 768px) {
+  .palette-pop {
+    width: auto;
+    left: 14px !important;
+    right: 14px !important;
+    border-radius: 16px;
+    transform-origin: 50% 0;
+  }
+}

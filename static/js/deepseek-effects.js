@@ -92,9 +92,16 @@
     return document.documentElement.getAttribute('data-theme') === 'dark';
   }
 
-  /* 当前主题底色（--theme，light 下为白、dark 下为近黑微蓝） */
+  /* 当前主题底色（--theme）。注意：站点默认是 rgb(255,255,255) 这种写法，
+     但配色方案（palettes.css）给的是十六进制——只按数字取会只匹配到 #E0F3FD
+     里的 "0"、"3" 两个数字，然后静默掉进"近黑"兜底，画布就整片发黑。
+     所以两种写法都要认。 */
   function getThemeRgb() {
     var v = cssVar('--theme', '');
+    if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v)) {
+      var hex = hexToRgb01(v);
+      if (hex) return hex;
+    }
     var m = (v || '').match(/[\d.]+/g);
     if (m && m.length >= 3) {
       return [
@@ -117,14 +124,49 @@
     dark: [hexToRgb01('#3c68a5'), hexToRgb01('#244175'), hexToRgb01('#182f5a'), hexToRgb01('#2b4e8e')]
   };
 
+  /* 配色方案（palettes.css）把 --pal-c60 / --pal-c10 写在 :root 上，
+     有值时用它现场推导画布颜色，没有时（默认蓝）继续用上面的常量。
+     这样切配色时首页两片 WebGL 不会还是蓝色。 */
+  /* w = a 的权重（w=1 → 纯 a，w=0 → 纯 b）。写清楚是因为上一版把参数当成了
+     "b 的权重"，结果浅色下画出来的强调色其实是白色。 */
+  function mixRgb(a, b, w) {
+    return [a[0] * w + b[0] * (1 - w), a[1] * w + b[1] * (1 - w), a[2] * w + b[2] * (1 - w)];
+  }
+
+  function paletteRgb(name) {
+    var v = cssVar(name, '');
+    return /^#[0-9a-fA-F]{3,8}$/.test(v) ? hexToRgb01(v) : null;
+  }
+
+  /* 返回 null = 用默认蓝常量 */
+  function paletteColors(dark, theme) {
+    var p60 = paletteRgb('--pal-c60');
+    if (!p60) return null;
+    var p10 = paletteRgb('--pal-c10') || p60;
+    var fluid = dark
+      ? mixRgb(p60, [0.05, 0.06, 0.09], 0.55)     // 深色：往底色压暗，免得一片荧光
+      : mixRgb(p60, [1, 1, 1], 0.85);             // 浅色：几乎本色、微提亮；压太狠会变成灰雾
+    return {
+      fluid: fluid,
+      /* 顺序与 WAVE_ACCENTS 一致：[a, b, c, d]，第 3 位（下标 2）另由 theme 顶掉 */
+      wave: [
+        mixRgb(p60, theme, 0.42),
+        mixRgb(p60, theme, 0.20),
+        mixRgb(p60, theme, 0.55),
+        mixRgb(p10, theme, 0.38)
+      ]
+    };
+  }
+
   function applyThemeToEffects() {
     var dark = isDarkTheme();
     var theme = getThemeRgb();
+    var pal = paletteColors(dark, theme);          // null = 默认蓝方案
     var fluids = document.querySelectorAll('canvas[data-ds-effect="fluid"]');
     for (var i = 0; i < fluids.length; i++) {
       var c = fluids[i].__dsColors;
       if (!c) continue;
-      c[0] = dark ? FLUID_ACCENT.dark : FLUID_ACCENT.light;
+      c[0] = pal ? pal.fluid : (dark ? FLUID_ACCENT.dark : FLUID_ACCENT.light);
       c[1] = theme;
       c[2] = theme;
     }
@@ -132,7 +174,7 @@
     for (var j = 0; j < waves.length; j++) {
       var w = waves[j].__dsColors;
       if (!w) continue;
-      var acc = dark ? WAVE_ACCENTS.dark : WAVE_ACCENTS.light;
+      var acc = pal ? pal.wave : (dark ? WAVE_ACCENTS.dark : WAVE_ACCENTS.light);
       w[0] = acc[0];
       w[1] = acc[1];
       w[2] = theme;
@@ -141,11 +183,14 @@
     }
   }
 
+  /* 给 palette.js 用的窄接口：切配色后重算一次画布颜色 */
+  window.__hnRefreshEffectColors = applyThemeToEffects;
+
   var themeObserver = null;
   function initThemeObserver() {
     if (themeObserver || !window.MutationObserver) return;
     themeObserver = new MutationObserver(function () { applyThemeToEffects(); });
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-palette'] });
   }
 
   /* =========================================================

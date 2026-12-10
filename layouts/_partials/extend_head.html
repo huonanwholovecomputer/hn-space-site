@@ -84,6 +84,24 @@
     } catch (err) { /* 静默降级 */ }
   })();
 </script>
+{{- /* 配色方案：**必须在首帧之前**把 data-palette 挂上去，否则每次进站都会先
+      按默认蓝画一帧再跳成上次选的配色（和揭幕遮罩那次同类型的闪烁）。
+      这里只做"还原"，切换逻辑在 static/js/palette.js。取值来源优先级：
+      ?palette=<id>（临时预览，不写偏好） > localStorage(hn-palette)。
+      名单要和 palette.js 的 LIST、palettes.css 的块名一致。 */}}
+<script>
+  (function () {
+    try {
+      var ALLOW = ['ice', 'emerald', 'forest', 'mist', 'mint', 'flame', 'dawn'];
+      var q = null;
+      try { q = new URLSearchParams(location.search).get('palette'); } catch (err) { q = null; }
+      var id = q || localStorage.getItem('hn-palette');
+      if (id && ALLOW.indexOf(id) > -1) {
+        document.documentElement.setAttribute('data-palette', id);
+      }
+    } catch (err) { /* 读不到就回默认配色，不影响其它逻辑 */ }
+  })();
+</script>
 {{- /* 标题尺度实验开关（仅预览用；样式在 assets/css/extended/type-scale.css）
        /?typescale=1     基准版 + 左下角开关面板（可来回切）
        /?typescale=large 直接进放大版
@@ -167,7 +185,7 @@
        都重下全部 JS；内容哈希只在文件真变了才变。
        也不用 resources.Fingerprint：它的 .Data.Integrity 是 base64，含 "/" "+"
        "="，放进 query 会被转义成 %2f 之类，既不美观也不好读。 */}}
-{{- $jsFiles := slice "fx-prefs.js" "mouse-trail.js" "lenis.min.js" "motion.js" "site.js" "pjax.js" "deepseek-effects.js" "track.js" "stats.js" "cert-viewer.js" "math-image.js" }}
+{{- $jsFiles := slice "fx-prefs.js" "mouse-trail.js" "lenis.min.js" "motion.js" "site.js" "pjax.js" "deepseek-effects.js" "palette.js" "track.js" "stats.js" "cert-viewer.js" "math-image.js" }}
 {{- $jsv := dict }}
 {{- range $f := $jsFiles }}
   {{- $jsv = merge $jsv (dict $f (substr (md5 (os.ReadFile (printf "static/js/%s" $f))) 0 8)) }}
@@ -188,6 +206,10 @@
 <script defer src="{{ "js/site.js" | relURL }}?v={{ index $jsv "site.js" }}"></script>
 <script defer src="{{ "js/pjax.js" | relURL }}?v={{ index $jsv "pjax.js" }}"></script>
 <script defer src="{{ "js/deepseek-effects.js" | relURL }}?v={{ index $jsv "deepseek-effects.js" }}"></script>
+{{- /* 配色方案面板（导航栏调色板按钮）。真正"还原上次选择"的是本文件上面的
+       内联脚本；这里只负责弹出面板、切换与写偏好。PJAX 只换 <main>，
+        按钮在 header 里，换页后不需要重建。 */}}
+<script defer src="{{ "js/palette.js" | relURL }}?v={{ index $jsv "palette.js" }}"></script>
 {{- /* 自定义事件埋点（外链 / 邮件 / 代码复制 / 图片放大 / 站内搜索 / 404）。
        Umami 脚本在本文件末尾才加载，所以 track.js 里对 window.umami 是懒调用：
        所有上报都发生在点击、输入、load 之后，不会因为顺序或脚本失败而报错。 */}}

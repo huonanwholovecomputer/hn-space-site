@@ -405,6 +405,11 @@ html.js [data-about-row] > *.is-in {
   box-shadow: 0 8px 18px -8px rgba(225, 29, 72, 0.5);
 }
 
+.about-comp-icon--cpp {
+  background: linear-gradient(135deg, #38bdf8 0%, #0369a1 100%);
+  box-shadow: 0 8px 18px -8px rgba(3, 105, 161, 0.5);
+}
+
 .about-comp-icon svg {
   width: 28px;
   height: 28px;

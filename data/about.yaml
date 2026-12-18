@@ -91,8 +91,14 @@ competitions:
         text: "开赛：三天内完成建模、求解与论文"
       - date: "11-09"
         text: "陕西赛区结果公布：省赛二等奖"
-    # 奖状还没发（赛区奖状一般由学校统一发放），证书位先空着；
-    # 到手后照机器狗那两张的格式补 certs（label / alt / img / thumb / ar）。
+    # 证书原件（2026-12-17 到手）：学校统一发放的赛区奖状是横版照片，
+    # PDF 第 7 页（学生：王涛、霍楠、王京怡），转正后入库；页面无可见证书编号。
+    certs:
+      - label: "省赛 · 二等奖"
+        alt: "2026 年全国大学生数学建模竞赛陕西赛区本科组二等奖获奖证书：王涛、霍楠、王京怡，指导教师：教练组"
+        img: "/img/certs/cert-cumcm2026-shaanxi.webp"
+        thumb: "/img/certs/cert-cumcm2026-shaanxi-thumb.webp"
+        ar: 1.3626
   - name: "传智杯程序设计挑战赛"
     fullName: "2026 年全国大学生计算机应用能力与数字素养大赛 · 第九届传智杯全国大学生数智创新与 AI 应用大赛 · 程序设计挑战赛（B 组）"
     icon: "award"

@@ -54,6 +54,7 @@
           items = null; /* JSON 坏了就退回单图，不阻断查看 */
         }
       }
+      window.dispatchEvent(new CustomEvent('hn:close-popovers', { detail: { except: 'lightbox' } }));
       openLightbox(src, (img && img.alt) || link.getAttribute('title') || '', items, 0, origin);
     } catch (err) {
       /* 静默：不影响页面其它交互 */

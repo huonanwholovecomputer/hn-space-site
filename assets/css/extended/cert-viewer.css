@@ -51,14 +51,19 @@
 .cv-scrim {
   position: absolute;
   inset: 0;
-  /* 2026-10-26「晃眼睛」：遮罩不再压到近黑。纸是 #fdfcf7 的白，四周一旦压到
-     .92 黑，眼睛会先适应暗环境，再被这块白墙打一下 —— 对比度才是刺眼的主因。
-     现在略亮一档，白纸仍是最亮的东西，但不至于"从黑里弹出来"。 */
+  /* 遮罩：浅色下用纯中性炭黑（无蓝色偏移），深色下跟随当前配色的 --theme 底色 */
   background:
-    radial-gradient(120% 110% at 50% 38%, rgba(16, 20, 30, .64), rgba(5, 6, 10, .84));
+    radial-gradient(120% 110% at 50% 38%, rgba(14, 14, 16, .66), rgba(6, 6, 7, .86));
   opacity: 0;
   transition: opacity 260ms cubic-bezier(.4, 0, .2, 1);
   cursor: zoom-out;
+}
+
+:root[data-theme="dark"] .cv-scrim {
+  background:
+    radial-gradient(120% 110% at 50% 38%,
+      color-mix(in srgb, var(--theme, #0b0c0e) 72%, transparent),
+      color-mix(in srgb, var(--theme, #0b0c0e) 88%, #000));
 }
 
 @supports (backdrop-filter: blur(2px)) {
@@ -525,7 +530,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid rgba(255, 255, 255, .18);
-  background: rgba(28, 32, 42, .55);
+  background: rgba(24, 24, 27, .58);
   color: rgba(255, 255, 255, .9);
   border-radius: 50%;
   cursor: pointer;
@@ -550,7 +555,7 @@
 }
 
 .cv-close:focus-visible {
-  outline: 2px solid #6ea8fe;
+  outline: 2px solid var(--home-accent);
   outline-offset: 3px;
 }
 

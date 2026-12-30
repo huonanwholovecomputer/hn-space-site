@@ -141,18 +141,16 @@
 
 @media (hover: hover) and (pointer: fine) {
   .md-content table:where(:has(tbody td:first-child > a:only-child)) tbody tr {
+    cursor: pointer;
     transition: background-color 140ms ease;
   }
 
   .md-content table:where(:has(tbody td:first-child > a:only-child)) tbody tr:hover td {
-    background: var(--home-accent-soft);
+    background: var(--home-card);
   }
 
   .md-content table:where(:has(tbody td:first-child > a:only-child)) tbody tr:hover td:first-child > a {
     color: var(--home-accent);
-    text-decoration: underline;
-    text-decoration-color: var(--home-accent-line);
-    text-underline-offset: 0.25rem;
   }
 }
 

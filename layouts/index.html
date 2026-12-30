@@ -1,128 +1,71 @@
 {{- define "main" }}
 {{- $p := hugo.Data.profile }}
-{{- /* 文章全集与总字数：Highlights 段的"篇长教程"必须由模板实时算，
-       不能像以前那样在 data/profile.yaml 里写死——否则会和同屏代码卡里的
-       {{ len (where ...) }} 互相矛盾（2026-10-12 审计 A8 命中：同屏"2 篇"vs"5 篇"）。 */}}
 {{- $allPosts := where site.RegularPages "Type" "posts" }}
-{{- $postChars := 0 }}
-{{- range $allPosts }}{{ $postChars = add $postChars (countrunes .RawContent) }}{{ end }}
 {{- $posts := first 4 $allPosts }}
+{{- $nonFeatured := slice }}
+{{- range $p.projects }}
+  {{- if not .featured }}{{ $nonFeatured = $nonFeatured | append . }}{{- end }}
+{{- end }}
 <div class="home-page">
   <noscript><style>[data-reveal]{opacity:1;transform:none}</style></noscript>
   {{/* ================= Hero（含向下延伸的流体背景） ================= */}}
   <div class="home-hero-wrap">
-    {{/* 液态渐变：覆盖 hero + About，背景延伸到页面顶部与下方（deepseek-effects.js） */}}
     <div class="hero-fx hero-fx--fluid" aria-hidden="true">
       <canvas class="hero-fx-fluid" data-ds-effect="fluid"></canvas>
     </div>
-    {{/* 波浪扰动层：叠加在液态之上（FBM + 旋度噪声，官网 fluid shader 移植） */}}
     <div class="hero-fx hero-fx--wave" aria-hidden="true">
       <canvas class="hero-fx-wave" data-ds-effect="wave"></canvas>
     </div>
-  <section class="home-hero" aria-labelledby="hero-title">
-    {{/* 交互网格：仅覆盖 hero 区域 */}}
-    <div class="hero-fx hero-fx--grid" aria-hidden="true">
-      <canvas class="hero-fx-grid" data-ds-effect="grid"></canvas>
-    </div>
-    <div class="home-hero-inner">
-      <div class="hero-copy">
-        <p class="hero-eyebrow" data-reveal>{{ $p.siteName }} · Personal Site</p>
-        <h1 id="hero-title" class="hero-title" data-cursor="blend" data-reveal>你好，我是<span class="hero-name"><span class="hero-name-txt hero-name-txt--base">{{ $p.name }}</span><span class="hero-name-txt hero-name-txt--peek" aria-hidden="true">{{ $p.handle }}</span></span></h1>
-        <p class="hero-role" data-reveal>{{ $p.role }} · 独立开发者 / 技术博主</p>
-        <p class="hero-tagline" data-reveal>{{ $p.tagline }}</p>
-        <div class="hero-cta" data-reveal>
-          <a class="btn btn-primary" href="{{ $p.links.blog | relURL }}">阅读博客</a>
-          <a class="btn btn-secondary" href="{{ $p.links.projects | relURL }}">查看项目</a>
-          <a class="btn btn-text" href="{{ $p.links.resume | relURL }}">简历<span class="arrow" aria-hidden="true">→</span></a>
-        </div>
-        <ul class="hero-meta" data-reveal>
-          <li><span class="dot"></span>本科在读</li>
-          <li><span class="dot"></span>6 年班级网管</li>
-          <li><span class="dot"></span>机器人省一 · 国一</li>
-        </ul>
+    <section class="home-hero" aria-labelledby="hero-title">
+      <div class="hero-fx hero-fx--grid" aria-hidden="true">
+        <canvas class="hero-fx-grid" data-ds-effect="grid"></canvas>
       </div>
-      <div class="hero-visual" data-reveal>
-        <div class="avatar-card">
-          <img src="{{ "/avatar.png" | relURL }}" alt="{{ $p.name }} 的头像" width="512" height="512" loading="eager" />
-          <span class="avatar-status">持续学习中</span>
+      <div class="home-hero-inner">
+        <div class="hero-copy">
+          <h1 id="hero-title" class="hero-title" data-cursor="blend" data-reveal>你好，我是<span class="hero-name"><span class="hero-name-txt hero-name-txt--base">{{ $p.name }}</span><span class="hero-name-txt hero-name-txt--peek" aria-hidden="true">{{ $p.handle }}</span></span></h1>
+          <p class="hero-role" data-reveal>{{ $p.role }}</p>
+          <p class="hero-tagline" data-reveal>{{ $p.tagline }}</p>
+          <div class="hero-cta" data-reveal>
+            <a class="btn btn-primary" href="{{ $p.links.blog | relURL }}">阅读博客</a>
+            <a class="btn btn-secondary" href="{{ $p.links.projects | relURL }}">查看项目</a>
+            <a class="btn btn-text" href="{{ $p.links.resume | relURL }}">简历<span class="arrow" aria-hidden="true">→</span></a>
+          </div>
         </div>
-        <div class="hero-code-card" aria-hidden="true">
-          {{/* 2026-10-12：删掉三颗"假交通灯"圆点（design-slop A7 的「假 chrome」——
-               红黄绿三色 + 一条分隔线，把它读成"假终端窗口套 <pre>"）。
-               去掉后就是一个普通的代码/引用块，信息一个字没少。
-               提醒：下面 post 数走模板实时统计，别再写死。 */}}
-          <pre>~/HN
-├── posts/      {{ len (where site.RegularPages "Type" "posts") }} 篇长教程
+        <div class="hero-visual" data-reveal>
+          <div class="avatar-card">
+            <img src="{{ "/avatar.png" | relURL }}" alt="{{ $p.name }} 的头像" width="512" height="512" loading="eager" />
+          </div>
+          <div class="hero-code-card" aria-hidden="true">
+            <pre>~/HN
+├── posts/      {{ len $allPosts }} 篇长教程
 ├── projects/   {{ len $p.projects }} 个开源项目
 └── tools/      h_n-printer 内测中</pre>
+          </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  {{/* ================= About ================= */}}
-  <section class="home-section home-about" id="about" aria-labelledby="about-title">
-    <div class="home-container">
-      <div class="section-head">
-        <p class="section-eyebrow" data-reveal>About</p>
-        <h2 id="about-title" class="section-title" data-reveal>关于我</h2>
-      </div>
-      <div class="about-grid">
+    {{/* ================= About ================= */}}
+    <section class="home-section home-about" id="about" aria-labelledby="about-title">
+      <div class="home-container">
+        <div class="section-head">
+          <h2 id="about-title" class="section-title" data-reveal>关于我</h2>
+          <a class="section-more" href="{{ "about/" | relURL }}" data-reveal>更多经历与竞赛 <span aria-hidden="true">→</span></a>
+        </div>
         <div class="about-copy">
           {{- range $p.bio }}
           <p>{{ . }}</p>
           {{- end }}
         </div>
-        <aside class="about-card">
-          <h3>快速事实</h3>
-          <ul>
-            <li><span>身份</span>计算机科学与技术 · 本科在读</li>
-            <li><span>网管</span>初中 + 高中 · 6 年班级网管</li>
-            <li><span>竞赛</span>机器人省一 · 国一</li>
-            <li><span>站点</span>blog.hn-space.cn</li>
-          </ul>
-        </aside>
       </div>
-    </div>
-  </section>
+    </section>
   </div>
-
-  {{/* ================= Highlights ================= */}}
-  <section class="home-section home-highlights" id="highlights" aria-labelledby="highlights-title">
-    <div class="home-container">
-      <div class="section-head">
-        <p class="section-eyebrow" data-reveal>Highlights</p>
-        <h2 id="highlights-title" class="section-title" data-reveal>一些事实</h2>
-      </div>
-      <div class="highlights-grid">
-        {{- range $p.highlights }}
-        {{- /* dynamic: postCount 的条目由模板计算（值 = 实际篇数，注 = 实时字数）。
-             字数取 .RawContent 的 rune 数（不含 front matter），取不到时回退 yaml 里的 note。 */}}
-        {{- $val := .value }}
-        {{- $note := .note }}
-        {{- if eq .dynamic "postCount" }}
-          {{- $val = len $allPosts }}
-          {{- if gt $postChars 0 }}
-            {{- $note = printf "合计约 %.1f 万字，覆盖开发环境与系统重装" (div (float $postChars) 10000) }}
-          {{- end }}
-        {{- end }}
-        {{/* 统计卡不再走 data-reveal 入场（审计 B2：入场只留给 hero、段标题与 featured 卡） */}}
-        <div class="highlight-card">
-          <span class="highlight-value">{{ $val }}</span>
-          <span class="highlight-label">{{ .label }}</span>
-          <p class="highlight-note">{{ $note }}</p>
-        </div>
-        {{- end }}
-      </div>
-    </div>
-  </section>
 
   {{/* ================= Skills ================= */}}
   <section class="home-section home-skills" id="skills" aria-labelledby="skills-title">
     <div class="home-container">
       <div class="section-head">
-        <p class="section-eyebrow" data-reveal>Skills</p>
-        <h2 id="skills-title" class="section-title" data-reveal>我在做什么</h2>
+        <h2 id="skills-title" class="section-title" data-reveal>技能与方向</h2>
       </div>
       <div class="skills-grid">
         {{- range $i, $group := $p.skills }}
@@ -146,9 +89,8 @@
   <section class="home-section home-projects" id="projects" aria-labelledby="projects-title">
     <div class="home-container">
       <div class="section-head">
-        <p class="section-eyebrow" data-reveal>Projects</p>
         <h2 id="projects-title" class="section-title" data-reveal>开源项目</h2>
-        <a class="section-more" href="{{ $p.links.projects | relURL }}" data-reveal>全部项目 <span aria-hidden="true">→</span></a>
+        <a class="section-more" href="{{ $p.links.projects | relURL }}" data-reveal>全部 {{ len $p.projects }} 个项目 <span aria-hidden="true">→</span></a>
       </div>
 
       {{- range $p.projects }}
@@ -157,7 +99,9 @@
         <div class="project-featured-main">
           <div class="project-title-row">
             <h3>{{ .name }}</h3>
-            <span class="status-badge {{ if eq .status "测试中" }}status-badge--testing{{ end }}">{{ .status }}</span>
+            {{- if eq .status "测试中" }}
+            <span class="status-badge status-badge--testing">{{ .status }}</span>
+            {{- end }}
           </div>
           <p class="project-summary">{{ .summary }}</p>
           <p class="project-problem"><strong>解决的问题：</strong>{{ .problem }}</p>
@@ -169,12 +113,12 @@
         </div>
         <div class="project-featured-side">
           <dl>
-            <dt>我的角色</dt>
+            <dt>角色</dt>
             <dd>{{ .role }}</dd>
             <dt>技术栈</dt>
             <dd>
               <span class="chip-list">
-                {{- range .stack }}<span class="chip">{{ . }}</span>{{- end }}
+                {{- range $i, $s := .stack }}{{ if $i }}<span class="chip-sep" aria-hidden="true">·</span>{{ end }}<span class="chip">{{ $s }}</span>{{- end }}
               </span>
             </dd>
           </dl>
@@ -190,8 +134,7 @@
       {{- end }}
 
       <div class="projects-grid">
-        {{- range $p.projects }}
-        {{- if not .featured }}
+        {{- range first 4 $nonFeatured }}
         <a class="project-card" href="{{ .link }}" rel="noopener" target="_blank">
           <div class="project-card-head">
             <h3>{{ .name }}</h3>
@@ -200,47 +143,22 @@
           <p class="project-summary">{{ .summary }}</p>
           <div class="project-card-foot">
             <span class="chip-list">
-              {{- range .stack }}<span class="chip">{{ . }}</span>{{- end }}
+              {{- range $i, $s := .stack }}{{ if $i }}<span class="chip-sep" aria-hidden="true">·</span>{{ end }}<span class="chip">{{ $s }}</span>{{- end }}
             </span>
-            <span class="status-badge status-badge--ghost">{{ .status }}</span>
           </div>
         </a>
-        {{- end }}
         {{- end }}
       </div>
     </div>
   </section>
 
-  {{/* ================= 技术栈跑马灯 ================= */}}
-  {{/* 纯装饰（重复两份做无缝循环），读屏器跳过——技术栈在下面 Skills 区块里已有正文。
-       内容来自 data/profile.yaml 的 ticker 列表。 */}}
-  {{- with $p.ticker }}
-  <div class="home-container">
-    <div class="tech-ticker" aria-hidden="true">
-      <div class="tech-ticker-track">
-        {{/* 两份等宽分组：translateX(-50%) 才能精确衔回（用 flex gap 会让中点偏移 gap/2） */}}
-        {{- range seq 2 }}
-        <div class="tech-ticker-group">
-          {{- range $p.ticker }}<span class="tech-ticker-item">{{ . }}</span><span class="tech-ticker-sep">·</span>{{- end }}
-        </div>
-        {{- end }}
-      </div>
-    </div>
-  </div>
-  {{- end }}
-
   {{/* ================= Content ================= */}}
   <section class="home-section home-content" id="content" aria-labelledby="content-title">
     <div class="home-container">
       <div class="section-head">
-        <p class="section-eyebrow" data-reveal>Writing</p>
-        <h2 id="content-title" class="section-title" data-reveal>教程与内容</h2>
+        <h2 id="content-title" class="section-title" data-reveal>最新文章</h2>
         <a class="section-more" href="{{ $p.links.blog | relURL }}" data-reveal>全部文章 <span aria-hidden="true">→</span></a>
       </div>
-      {{/* 行式索引：与上面几段的卡片栅格形成节奏对比。
-           这一段刻意**不再**走 data-reveal 入场（2026-10-12 审计 B2：入场只留给
-           hero 组、段标题与 featured 卡；44 个元素同时淡入读起来像幻灯片）。
-           内容默认就在位，滚动驱动的编排由 motion.css 的 view() 时间轴负责。 */}}
       <ol class="content-index">
         {{- range $i, $post := $posts }}
         <li class="content-index-item">
@@ -255,19 +173,17 @@
               <span class="content-row-dot" aria-hidden="true">·</span>
               <span class="content-row-time">{{ $post.ReadingTime }} min</span>
             </span>
-            <span class="content-row-arrow" aria-hidden="true">→</span>
+            <span class="content-row-arrow" aria-hidden="true">›</span>
           </a>
         </li>
         {{- end }}
       </ol>
 
-      {{/* 原来这两条是虚线卡片；改成索引下面的一行次要入口，把主次关系拉开 */}}
       <p class="content-channels">
-        也可以在
+        其他渠道：
         <a href="{{ $p.links.github }}" rel="noopener" target="_blank">GitHub<span aria-hidden="true">↗</span></a>
         <span class="content-channels-sep" aria-hidden="true">/</span>
         <a href="{{ $p.links.bilibili }}" rel="noopener" target="_blank">B&nbsp;站<span aria-hidden="true">↗</span></a>
-        找到我。
       </p>
     </div>
   </section>
@@ -276,29 +192,24 @@
   <section class="home-section home-contact" id="contact" aria-labelledby="contact-title">
     <div class="home-container">
       <div class="contact-panel" data-reveal>
-        <h2 id="contact-title">一起交流技术？</h2>
-        <p>无论是教程建议、项目合作还是交换友链，都欢迎联系我。</p>
+        <div class="contact-copy">
+          <h2 id="contact-title">联系我</h2>
+          <p>教程问题、项目交流或交换友链，直接发邮件或在 GitHub 找我。</p>
+        </div>
         <div class="contact-actions">
           <a class="btn btn-primary" href="{{ $p.links.email }}">发邮件</a>
           <a class="btn btn-secondary" href="{{ $p.links.github }}" rel="noopener" target="_blank">GitHub</a>
           <a class="btn btn-secondary" href="{{ $p.links.bilibili }}" rel="noopener" target="_blank">B 站</a>
-          <a class="btn btn-text" href="{{ $p.links.friends | relURL }}">交换友链<span class="arrow" aria-hidden="true">→</span></a>
+          <a class="btn btn-text" href="{{ $p.links.friends | relURL }}">友链<span class="arrow" aria-hidden="true">→</span></a>
         </div>
       </div>
     </div>
   </section>
 
-  {{/* ================= 章节轴（右侧位置指示） =================
-       功能性指示，不是装饰：它回答"我在这一页的哪一段"，并且可直接跳段。
-       与阅读进度条、目录高亮同口径——减少动态下**保留**（只去掉过渡，由
-       home.css 的全局网负责），因为它只随用户滚动变化、没有自主动画。
-       当前项由 motion.js 的 initAxis() 打 .is-active + aria-current="true"。
-       ≤1279px 隐藏（与文章页粘性目录同断点），避免窄屏挤占正文。
-       放在 DOM 末尾：读屏顺序与内容顺序一致。 */}}
+  {{/* ================= 章节轴（右侧位置指示） ================= */}}
   <nav class="home-axis" aria-label="页面章节">
     <ol>
       <li><a href="#about"><span class="home-axis-label">关于</span><span class="home-axis-dot" aria-hidden="true"></span></a></li>
-      <li><a href="#highlights"><span class="home-axis-label">事实</span><span class="home-axis-dot" aria-hidden="true"></span></a></li>
       <li><a href="#skills"><span class="home-axis-label">技能</span><span class="home-axis-dot" aria-hidden="true"></span></a></li>
       <li><a href="#projects"><span class="home-axis-label">项目</span><span class="home-axis-dot" aria-hidden="true"></span></a></li>
       <li><a href="#content"><span class="home-axis-label">文章</span><span class="home-axis-dot" aria-hidden="true"></span></a></li>

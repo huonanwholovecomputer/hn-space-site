@@ -1,0 +1,37 @@
+{{- define "main" }}
+{{- $p := hugo.Data.profile }}
+<article class="projects-page">
+  <header class="page-header">
+    {{- partial "breadcrumbs.html" . }}
+    <h1>{{ .Title }}</h1>
+    {{- if .Description }}
+    <div class="post-description">{{ .Description }}</div>
+    {{- end }}
+  </header>
+
+  <p class="projects-page-intro">
+    开源仓库列表，完整源码见 <a href="{{ $p.links.github }}" rel="noopener noreferrer" target="_blank">GitHub 主页<span aria-hidden="true"> ↗</span></a>。
+  </p>
+
+  <ol class="projects-index">
+    {{- range $i, $item := $p.projects }}
+    <li class="projects-index-item">
+      <a class="projects-row" href="{{ $item.link }}" rel="noopener noreferrer" target="_blank">
+        <span class="projects-row-num" aria-hidden="true">{{ printf "%02d" (add $i 1) }}</span>
+        <span class="projects-row-body">
+          <span class="projects-row-head">
+            <span class="projects-row-title">{{ $item.name }}</span>
+            {{- if eq $item.status "测试中" }}
+            <span class="status-badge status-badge--testing">{{ $item.status }}</span>
+            {{- end }}
+          </span>
+          <span class="projects-row-summary">{{ $item.summary }}</span>
+        </span>
+        <span class="projects-row-stack">{{ delimit $item.stack " · " }}</span>
+        <span class="projects-row-arrow" aria-hidden="true">↗</span>
+      </a>
+    </li>
+    {{- end }}
+  </ol>
+</article>
+{{- end }}

@@ -130,13 +130,123 @@
     });
   }
 
+  /* ---------------- NumberFlow 逐位数字滚轮 ----------------
+     核心原理同 barvian/number-flow：
+     · 每个数字位渲染 0..9 纵向轨道，靠 translateY(calc(var(--nf-d) * -10%)) 精准滚位；
+     · 小数点、千分位、百分号、中文单位（秒/分/时）作为静态位稳稳对齐，绝不晃动；
+     · 切换时间范围时优先原位更新现有轨道（从旧值直接滚到新值），位数变化时按旧值右对齐起滚；
+     · 读屏器通过外层 aria-label 读完整可读值，轨道标 aria-hidden，不念 "0123456789"。 */
+  var DIGIT_STACK = '<span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span>';
+
+  function reduceMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function extractDigits(str) {
+    var out = [];
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      if (c >= 48 && c <= 57) out.push(c - 48);
+    }
+    return out;
+  }
+
+  function structureKey(str) {
+    return String(str).replace(/\d/g, '#');
+  }
+
+  function setNumberFlow(el, nextText, isInitial) {
+    var text = String(nextText == null ? '' : nextText);
+    el.setAttribute('aria-label', text);
+
+    if (reduceMotion()) {
+      el.textContent = text;
+      el.dataset.nfText = text;
+      return;
+    }
+
+    var prevText = el.dataset.nfText || '';
+    var nextDigits = extractDigits(text);
+
+    /* 无数字的文本直接写入 */
+    if (!nextDigits.length) {
+      el.textContent = text;
+      el.dataset.nfText = text;
+      return;
+    }
+
+    /* 结构完全一致（如 90.2% → 72.5%、308 → 148）：直接改 --nf-d 原位滚动，零 DOM 重建 */
+    var existingTracks = el.querySelectorAll('.nf-track');
+    if (prevText && structureKey(prevText) === structureKey(text) && existingTracks.length === nextDigits.length) {
+      el.dataset.nfText = text;
+      for (var k = 0; k < existingTracks.length; k++) {
+        existingTracks[k].style.setProperty('--nf-d', String(nextDigits[k]));
+      }
+      return;
+    }
+
+    /* 结构或位数变化（或首次加载）：从旧值右对齐数字（首次则从 0）起滚到目标值 */
+    var prevDigits = (!isInitial && prevText) ? extractDigits(prevText) : [];
+    var html = '<span class="nf-wrap" aria-hidden="true">';
+    var dIdx = 0;
+    var totalD = nextDigits.length;
+    var shift = totalD - prevDigits.length;
+
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      var code = ch.charCodeAt(0);
+      if (code >= 48 && code <= 57) {
+        var prevIdx = dIdx - shift;
+        var startD = (!isInitial && prevIdx >= 0 && prevIdx < prevDigits.length) ? prevDigits[prevIdx] : 0;
+        var staggerIdx = totalD - 1 - dIdx; /* 低位先滚、高位略滞后，符合机械计数器手感 */
+        html += '<span class="nf-digit"><span class="nf-track" style="--nf-d:' + startD + ';--nf-i:' + staggerIdx + '">' + DIGIT_STACK + '</span></span>';
+        dIdx++;
+      } else {
+        html += '<span class="nf-static">' + esc(ch) + '</span>';
+      }
+    }
+    html += '</span>';
+
+    el.innerHTML = html;
+    el.dataset.nfText = text;
+
+    var tracks = el.querySelectorAll('.nf-track');
+    /* 强制提交起点帧，再在下一帧切到目标值触发弹簧滚轮 */
+    void el.offsetWidth;
+    window.requestAnimationFrame(function () {
+      for (var j = 0; j < tracks.length; j++) {
+        tracks[j].style.setProperty('--nf-d', String(nextDigits[j]));
+      }
+    });
+  }
+
+  /* ---------------- 分段控件共享滑块（Motion layoutId 思路） ---------------- */
+  function positionRangeThumb(root, instant) {
+    var box = root && root.querySelector('.stats-ranges');
+    var thumb = box && box.querySelector('.stats-range-thumb');
+    var active = box && box.querySelector('.stats-range.is-active');
+    if (!box || !thumb || !active) return;
+
+    box.classList.add('has-thumb');
+    if (instant || reduceMotion()) {
+      thumb.style.transition = 'none';
+    }
+    thumb.style.width = active.offsetWidth + 'px';
+    thumb.style.transform = 'translateX(' + active.offsetLeft + 'px)';
+    thumb.classList.add('is-ready');
+    if (instant || reduceMotion()) {
+      void thumb.offsetWidth;
+      thumb.style.transition = '';
+    }
+  }
+
   function cardsHtml(cards) {
     return cards.map(function (c) {
       var d = c.delta
         ? '<span class="stats-delta is-' + c.delta.dir + '">' + esc(c.delta.text) + '</span>'
-        : '';
-      return '<div class="stats-card" data-reveal><span class="stats-card-label">' + esc(c.label) + '</span>' +
-        '<span class="stats-card-value">' + esc(c.value) + '</span>' + d + '</div>';
+        : '<span class="stats-delta"></span>';
+      return '<div class="stats-card" data-stat-key="' + esc(c.key) + '"><span class="stats-card-label">' + esc(c.label) + '</span>' +
+        '<span class="stats-card-value"></span>' + d + '</div>';
     }).join('');
   }
 
@@ -155,40 +265,92 @@
         '<td class="stats-cell-bar"><span style="width:' + r.width + '%"></span></td>' +
         '<td class="stats-cell-num">' + esc(fmtNumber(r.value)) + '</td></tr>';
     }).join('');
-    return '<section class="stats-panel" data-reveal><h2 class="stats-panel-title">' + esc(t.title) + '</h2>' +
+    return '<section class="stats-panel"><h2 class="stats-panel-title">' + esc(t.title) + '</h2>' +
       '<table class="stats-table"><tbody>' + rows + '</tbody></table></section>';
+  }
+
+  function skeletonHtml() {
+    var cards = '';
+    for (var i = 0; i < 5; i++) {
+      cards += '<div class="stats-card stats-skel-card">' +
+        '<span class="skel-bar skel-label"></span>' +
+        '<span class="skel-bar skel-val"></span>' +
+        '<span class="skel-bar skel-delta"></span></div>';
+    }
+    var heights = [36, 52, 44, 68, 58, 84, 62, 48, 74, 92, 66, 54, 78, 60, 88, 70];
+    var cols = heights.map(function (h) {
+      return '<span class="skel-bar skel-col" style="height:' + h + '%"></span>';
+    }).join('');
+    var rowWidths = [88, 72, 60, 44, 32];
+    var panel = '<section class="stats-panel stats-skel-panel">' +
+      '<div class="stats-panel-title"><span class="skel-bar skel-title"></span></div>' +
+      '<div class="skel-rows">' +
+      rowWidths.map(function (w) {
+        return '<div class="skel-row">' +
+          '<span class="skel-bar skel-row-lbl" style="width:' + w + '%"></span>' +
+          '<span class="skel-bar skel-row-track"></span>' +
+          '<span class="skel-bar skel-row-num"></span></div>';
+      }).join('') +
+      '</div></section>';
+    return '<div class="stats-skeleton" aria-label="正在加载统计数据">' +
+      '<div class="stats-cards">' + cards + '</div>' +
+      '<section class="stats-panel stats-skel-panel">' +
+        '<div class="stats-panel-title"><span class="skel-bar skel-title"></span></div>' +
+        '<div class="stats-chart stats-skel-chart">' + cols + '</div>' +
+        '<div class="stats-chart-axis"><span class="skel-bar skel-tick"></span><span class="skel-bar skel-tick"></span></div>' +
+      '</section>' +
+      '<div class="stats-grid">' + panel + panel + panel + panel + '</div>' +
+    '</div>';
   }
 
   function render(root, model) {
     var body = root.querySelector('#stats-body');
     if (!body) return;
+    body.setAttribute('aria-busy', 'false');
+    body.classList.remove('is-fetching');
+
     var online = model.online > 0
       ? '<span class="stats-online"><i></i>当前在线 ' + model.online + ' 人</span>'
       : '';
+    var existingCards = body.querySelector('.stats-cards:not(.stats-skeleton .stats-cards)');
+    var trendBox = body.querySelector('[data-stats-trend]');
+    var gridBox = body.querySelector('[data-stats-grid]');
+
+    /* 原位更新路径：切换时间范围时不销毁指标卡 DOM，让数字直接从旧值滚向新值 */
+    if (existingCards && trendBox && gridBox) {
+      model.cards.forEach(function (c) {
+        var cardEl = existingCards.querySelector('[data-stat-key="' + c.key + '"]');
+        if (!cardEl) return;
+        var valEl = cardEl.querySelector('.stats-card-value');
+        if (valEl) setNumberFlow(valEl, c.value, false);
+        var deltaEl = cardEl.querySelector('.stats-delta');
+        if (deltaEl) {
+          deltaEl.className = 'stats-delta' + (c.delta ? ' is-' + c.delta.dir : '');
+          deltaEl.textContent = c.delta ? c.delta.text : '';
+        }
+      });
+      trendBox.innerHTML = '<h2 class="stats-panel-title">访问趋势<span class="stats-panel-hint">按天 · ' + esc(model.chartRange) + '</span>' + online + '</h2>' + chartHtml(model);
+      gridBox.innerHTML = model.tables.map(tableHtml).join('');
+      return;
+    }
+
+    /* 首次渲染路径：替换骨架屏并从 0 滚位到真实数值 */
     body.innerHTML =
       '<div class="stats-cards">' + cardsHtml(model.cards) + '</div>' +
-      '<section class="stats-panel" data-reveal><h2 class="stats-panel-title">访问趋势<span class="stats-panel-hint">按天 · ' + esc(model.chartRange) + '</span>' + online + '</h2>' + chartHtml(model) + '</section>' +
-      '<div class="stats-grid">' + model.tables.map(tableHtml).join('') + '</div>';
+      '<section class="stats-panel" data-stats-trend><h2 class="stats-panel-title">访问趋势<span class="stats-panel-hint">按天 · ' + esc(model.chartRange) + '</span>' + online + '</h2>' + chartHtml(model) + '</section>' +
+      '<div class="stats-grid" data-stats-grid>' + model.tables.map(tableHtml).join('') + '</div>';
 
-    /* 复用全站的入场动画与鼠标光效机制：新插入的元素交给 site.js 重新扫描。
-       __siteInitReveal 负责入场动画（IntersectionObserver + 同级错峰），
-       __siteInitTilt 负责绑定卡片并注入 .ds-glow-border 光效层 —— 它默认只在
-       脚本执行时扫一遍，而这里的卡片是异步渲染的，必须显式再调一次。 */
-    if (typeof window.__siteInitReveal === 'function') {
-      window.__siteInitReveal();
-    }
-    if (typeof window.__siteInitTilt === 'function') {
-      window.__siteInitTilt();
-    }
-    /* 数字滚动：卡片数值从 0 滚到终值（motion.js 提供；未加载时静默跳过） */
-    if (typeof window.__motionCountUp === 'function') {
-      window.__motionCountUp();
-    }
+    model.cards.forEach(function (c) {
+      var valEl = body.querySelector('[data-stat-key="' + c.key + '"] .stats-card-value');
+      if (valEl) setNumberFlow(valEl, c.value, true);
+    });
   }
 
   function fail(root, message, shareUrl) {
     var body = root.querySelector('#stats-body');
     if (!body) return;
+    body.setAttribute('aria-busy', 'false');
+    body.classList.remove('is-fetching');
     var more = shareUrl
       ? '（可先看 <a href="' + esc(shareUrl) + '" target="_blank" rel="noopener">完整分享看板 ↗</a>）'
       : '';
@@ -390,25 +552,42 @@
       root.dataset.rangeInit = '1';
       var want = Number(new URLSearchParams(location.search).get('days'));
       if (want && [7, 30, 90].indexOf(want) !== -1) {
-        btns.forEach(function (b) { b.classList.toggle('is-active', Number(b.dataset.days) === want); });
+        btns.forEach(function (b) {
+          var on = Number(b.dataset.days) === want;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
       }
     }
 
     /* 当前选中的时间范围（按钮上带 is-active） */
     var active = root.querySelector('.stats-range.is-active') || btns[0];
     var days = Number(active && active.dataset.days) || 30;
+    positionRangeThumb(root, !root.dataset.thumbReady);
+    root.dataset.thumbReady = '1';
+
+    if (!root.__resizeBound) {
+      root.__resizeBound = true;
+      window.addEventListener('resize', function () {
+        if (root.isConnected) positionRangeThumb(root, true);
+      });
+    }
 
     btns.forEach(function (btn) {
       if (btn.__statsBound) return;
       btn.__statsBound = true;
       btn.addEventListener('click', function () {
-        btns.forEach(function (b) { b.classList.remove('is-active'); });
-        btn.classList.add('is-active');
+        btns.forEach(function (b) {
+          var on = b === btn;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        positionRangeThumb(root, false);
         init();
       });
     });
 
-    /* 缓存命中：直接渲染，一个请求都不发（切换范围来回点时很省） */
+    /* 缓存命中：直接原位滚动更新，零请求 */
     var cacheKey = 'stats:' + conf.slug + ':' + days;
     var cached = cacheGet(cacheKey);
     if (cached) {
@@ -418,7 +597,13 @@
     }
 
     busy = true;
-    if (!body.dataset.loaded) body.innerHTML = '<p class="stats-loading">正在加载统计数据…</p>';
+    body.setAttribute('aria-busy', 'true');
+    if (body.dataset.loaded === '1' && body.querySelector('.stats-cards')) {
+      /* 已有数据时不闪回骨架屏，保持原位，等数据回来直接滚数字 */
+      body.classList.add('is-fetching');
+    } else if (!body.querySelector('.stats-skeleton')) {
+      body.innerHTML = skeletonHtml();
+    }
 
     load(conf, days)
       .then(function (data) {

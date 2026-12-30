@@ -1,116 +1,57 @@
 /* =========================================================
-   /rss/ RSS 订阅页样式
-   ---------------------------------------------------------
-   全部走主题变量（--entry / --border / --secondary / --primary
-   / --code-bg / --radius），浅色与深色自动适配；
-   强调色复用首页的 --home-accent，取不到时退回品牌蓝。
-   结构：图标头 → 订阅地址卡 → 分栏/标签订阅源 → 最新文章 → 说明 → 阅读器推荐。
+   /rss/ RSS 订阅页样式（去冗余卡片、整行可点、紧凑标签复制）
    ========================================================= */
 
 .rss-page {
-  --rss-accent: var(--home-accent, #4d6bfe);
-  /* 顶部导航是 fixed 的（44px 高 + 10px 上边距），main 只让出了 76px；
-     窄屏下图标会钻到导航底下。首页首屏用 .home-hero 的 padding 处理了同一件事，
-     这里照做：给顶部留够导航高度再加一段呼吸空间。 */
-  padding-top: 2.6rem;
+  --rss-accent: var(--home-accent, #2563eb);
+  color: var(--home-text);
+  font-family: var(--home-font-display);
 }
 
-/* ---------- 顶部：图标 + 标题 + 一句话 ---------- */
-.rss-hero {
+.rss-section {
+  padding: var(--space-6) 0;
+  border-bottom: 1px solid var(--home-border);
+}
+
+.rss-section:first-of-type {
+  padding-top: 0;
+}
+
+.rss-section:last-of-type {
+  border-bottom: none;
+}
+
+.rss-section-head {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  margin: 0.4rem 0 1.6rem;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 
-.rss-hero-icon {
-  width: 56px;
-  height: 56px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 15px;
-  background: var(--rss-accent);
-  color: #fff;
-  margin-bottom: 1rem;
-}
-
-.rss-hero-icon svg { width: 30px; height: 30px; display: block; }
-
-.rss-hero h1 {
-  font-size: clamp(1.5rem, 3.4vw, 2rem);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: var(--home-heading, var(--primary));
-  margin: 0 0 0.5rem;
-}
-
-.rss-hero-sub {
-  color: var(--home-muted, var(--secondary));
-  max-width: 44ch;
+.rss-section-title {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--home-heading);
   margin: 0;
-  line-height: 1.6;
 }
 
-/* ---------- 卡片 ---------- */
-.rss-card {
-  background: var(--entry);
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 12px);
-  padding: 1.35rem 1.5rem;
-  margin-bottom: 1.1rem;
+.rss-xml-link {
+  font-size: 0.82rem;
+  color: var(--home-muted);
+  text-decoration: none;
+  transition: color 150ms ease;
 }
 
-/* 主订阅地址卡：加一圈强调色描边，视觉上区分于其他说明卡 */
-.rss-card--primary {
-  border-color: color-mix(in srgb, var(--rss-accent) 45%, var(--border));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rss-accent) 10%, transparent);
-}
-
-.rss-card-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.85rem;
-  margin-bottom: 1rem;
-}
-
-.rss-card-icon {
-  flex: 0 0 auto;
-  width: 38px;
-  height: 38px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--rss-accent) 14%, transparent);
+.rss-xml-link:hover {
   color: var(--rss-accent);
 }
 
-.rss-card-icon svg { width: 19px; height: 19px; display: block; }
-
-.rss-card-headtext { min-width: 0; }
-
-.rss-card-title {
-  font-size: 1.06rem;
-  font-weight: 700;
-  color: var(--home-heading, var(--primary));
-  margin: 0 0 0.2rem;
-  line-height: 1.35;
-}
-
-.rss-card-desc {
-  font-size: 0.86rem;
-  color: var(--home-muted, var(--secondary));
-  margin: 0;
-  line-height: 1.5;
-}
-
-/* ---------- 订阅地址 + 复制按钮 ---------- */
+/* ---------- 主订阅地址 + 复制按钮 ---------- */
 .rss-feedrow {
   display: flex;
   align-items: stretch;
-  gap: 0.6rem;
+  gap: var(--space-2);
 }
 
 .rss-url {
@@ -118,14 +59,13 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  padding: 0.6rem 0.8rem;
-  font-family: var(--home-font-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
-  font-size: 0.85rem;
-  color: var(--home-text, var(--content));
-  background: var(--code-bg);
-  border: 1px solid var(--border);
+  padding: 10px 14px;
+  font-family: var(--home-font-mono);
+  font-size: 0.84rem;
+  color: var(--home-heading);
+  background: var(--home-card);
+  border: 1px solid var(--home-border);
   border-radius: 8px;
-  /* 长地址：单行省略，避免把卡片撑破；完整地址仍可通过复制按钮拿到 */
   overflow-x: auto;
   white-space: nowrap;
   scrollbar-width: thin;
@@ -136,8 +76,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.6rem 1.1rem;
-  font-size: 0.86rem;
+  gap: 6px;
+  padding: 8px 16px;
+  font-size: 0.84rem;
   font-weight: 600;
   font-family: inherit;
   color: #fff;
@@ -146,294 +87,299 @@
   border-radius: 8px;
   cursor: pointer;
   white-space: nowrap;
-  /* 反馈文字在「复制链接 / 复制 / 复制订阅地址」与「已复制 / 复制失败」之间切换，
-     长度不同会让按钮宽度跳动；用 min-width 和等宽数字把宽度钉住。 */
   min-width: 5.5em;
   font-variant-numeric: tabular-nums;
-  transition: opacity 160ms ease, transform 160ms ease, background-color 160ms ease;
+  transition: opacity 150ms ease, transform 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
-.rss-copy:hover { opacity: 0.88; }
-.rss-copy:active { transform: scale(0.97); }
+.rss-copy:hover { opacity: 0.9; }
+.rss-copy:active { transform: scale(0.98); }
 
-/* 复制成功后短暂变色（文字由脚本换成「已复制」） */
 .rss-copy.is-done {
+  color: #fff;
   background: #2ea043;
   border-color: #2ea043;
 }
 
-.rss-hint {
-  font-size: 0.82rem;
-  color: var(--home-muted, var(--secondary));
-  margin: 0.9rem 0 0;
-  line-height: 1.6;
-}
-
-.rss-hint a {
-  color: var(--rss-accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* ---------- 分栏 / 标签订阅源列表 ---------- */
+/* ---------- 分栏订阅源（整行可点击复制） ---------- */
 .rss-feedlist {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  border: 1px solid var(--home-border);
+  border-radius: var(--home-radius);
+  background: var(--home-card);
+  overflow: hidden;
 }
 
 .rss-feeditem {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
-  padding: 0.5rem 0.35rem 0.5rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  gap: var(--space-3);
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.rss-feeditem + .rss-feeditem {
+  border-top: 1px solid var(--home-border);
+}
+
+.rss-feeditem:hover {
   background: var(--code-bg);
 }
 
 .rss-feedname {
-  flex: 0 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  font-size: 0.85rem;
+  flex: 0 0 auto;
+  font-size: 0.86rem;
   font-weight: 600;
-  color: var(--home-heading, var(--primary));
+  color: var(--home-heading);
   white-space: nowrap;
 }
-
-/* 标签名本身可以省略号截断，但后面的篇数徽标必须留在可见范围 */
-.rss-feedname > .rss-feedcount { flex: 0 0 auto; }
 
 .rss-feedurl {
   flex: 1 1 auto;
   min-width: 0;
-  font-family: var(--home-font-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
-  font-size: 0.78rem;
-  color: var(--home-muted, var(--secondary));
+  font-family: var(--home-font-mono);
+  font-size: 0.8rem;
+  color: var(--home-muted);
   overflow-x: auto;
   white-space: nowrap;
   scrollbar-width: thin;
 }
 
 .rss-copy--mini {
-  padding: 0.32rem 0.7rem;
+  padding: 5px 12px;
   font-size: 0.78rem;
-  font-weight: 500;
+  font-weight: 600;
+  color: var(--home-text);
+  background: var(--theme);
+  border-color: var(--home-border);
+  border-radius: 6px;
+  min-width: 4.6em;
 }
 
-/* 标签名后面的篇数：小一号、弱化，用于判断这个标签值不值得订阅 */
-.rss-feedcount {
-  margin-left: 0.4em;
-  padding: 0.05em 0.4em;
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: var(--home-muted, var(--secondary));
-  background: var(--entry);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-variant-numeric: tabular-nums;
+.rss-copy--mini:hover {
+  opacity: 1;
+  color: var(--rss-accent);
+  border-color: var(--home-accent-line);
+  background: var(--home-accent-soft);
 }
 
-/* ---------- 按标签订阅：自适应网格 ----------
-   标签多（当前 19 个）时竖排会把页面拉到 5000px，这里一行放 2~3 个。
-   地址显示的是标签页地址（无百分号编码，可读），复制按钮给出的才是订阅地址。 */
+/* ---------- 标签订阅：紧凑一键复制芯片 ---------- */
 .rss-subhead {
-  margin: 1.3rem 0 0.7rem;
+  margin: var(--space-6) 0 var(--space-3);
   font-size: 0.82rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--home-muted, var(--secondary));
+  color: var(--home-muted);
 }
 
-.rss-taglist {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-  gap: 0.55rem;
-}
-
-.rss-tagitem {
+.rss-tagcloud {
   display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.6rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--code-bg);
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
-.rss-tagtop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem;
-}
-
-.rss-tagname {
-  font-size: 0.88rem;
-  font-weight: 650;
-  color: var(--home-heading, var(--primary));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rss-tagtop .rss-feedcount { margin-left: 0; flex: 0 0 auto; }
-
-.rss-tagurl {
-  font-family: var(--home-font-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
-  font-size: 0.72rem;
-  color: var(--home-muted, var(--secondary));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rss-tagitem .rss-copy {
-  width: 100%;
-  padding: 0.3rem 0.5rem;
-  font-size: 0.75rem;
+.rss-tag-btn {
+  padding: 6px 12px;
+  min-width: 0;
+  font-size: 0.82rem;
   font-weight: 500;
+  color: var(--home-heading);
+  background: var(--home-card);
+  border: 1px solid var(--home-border);
+  border-radius: 6px;
 }
 
-/* ---------- 最新文章预览 ---------- */
+.rss-tag-btn:hover {
+  opacity: 1;
+  color: var(--rss-accent);
+  border-color: var(--home-accent-line);
+  background: var(--home-accent-soft);
+}
+
+.rss-tag-count {
+  font-family: var(--home-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.74rem;
+  color: var(--home-faint);
+}
+
+.rss-tag-btn.is-done .rss-tag-count {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* ---------- 最新文章（整行可点击） ---------- */
 .rss-posts {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
+  border-top: 1px solid var(--home-border);
 }
 
-.rss-post {
-  padding: 0.8rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--code-bg);
-  transition: border-color 220ms ease, transform 220ms ease;
+.rss-posts li {
+  border-bottom: 1px solid var(--home-border);
 }
 
-.rss-post:hover {
-  border-color: color-mix(in srgb, var(--rss-accent) 55%, var(--border));
+.rss-post-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 14px;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: 14px 12px;
+  margin: 0 -12px;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: background-color 150ms ease;
+}
+
+.rss-post-link:hover,
+.rss-post-link:focus-visible {
+  background: var(--home-card);
+}
+
+.rss-post-body {
+  min-width: 0;
 }
 
 .rss-post-title {
   display: block;
-  font-size: 1rem;
-  font-weight: 650;
-  color: var(--home-heading, var(--primary));
-  text-decoration: none;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--home-heading);
   line-height: 1.45;
-  transition: color 160ms ease;
+  transition: color 150ms ease;
 }
 
-.rss-post:hover .rss-post-title { color: var(--rss-accent); }
+.rss-post-link:hover .rss-post-title {
+  color: var(--rss-accent);
+}
 
 .rss-post-desc {
-  font-size: 0.85rem;
-  color: var(--home-muted, var(--secondary));
-  margin: 0.35rem 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.84rem;
+  color: var(--home-muted);
+  margin-top: 3px;
   line-height: 1.55;
 }
 
 .rss-post-date {
-  display: block;
-  margin-top: 0.45rem;
-  font-size: 0.78rem;
-  color: var(--home-faint, var(--secondary));
+  font-family: var(--home-font-mono);
   font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  color: var(--home-faint);
+  white-space: nowrap;
 }
 
-/* ---------- 说明正文与步骤 ---------- */
+.rss-post-arrow {
+  justify-self: end;
+  color: var(--home-faint);
+  transition: transform 150ms ease, color 150ms ease;
+}
+
+.rss-post-link:hover .rss-post-arrow {
+  color: var(--rss-accent);
+  transform: translateX(3px);
+}
+
+/* ---------- 说明与阅读器推荐（整行可点击） ---------- */
 .rss-bodytext {
-  font-size: 0.92rem;
-  color: var(--home-text, var(--content));
-  line-height: 1.75;
-  margin: 0.8rem 0 0;
+  font-size: 0.9rem;
+  color: var(--home-muted);
+  line-height: 1.7;
+  margin: 0 0 var(--space-4);
 }
 
-.rss-bodytext:first-of-type { margin-top: 0; }
-
-.rss-steps {
-  margin: 0.9rem 0 0;
-  padding-left: 1.3rem;
-  font-size: 0.92rem;
-  color: var(--home-text, var(--content));
-  line-height: 1.8;
-}
-
-.rss-steps li { margin-bottom: 0.25rem; }
-
-/* ---------- 阅读器推荐 ---------- */
 .rss-readers {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 0.6rem;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
 }
 
-.rss-readers li {
-  padding: 0.75rem 0.9rem;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--code-bg);
-}
-
-.rss-readers a {
-  display: inline-block;
-  font-weight: 650;
-  font-size: 0.94rem;
-  color: var(--rss-accent);
+.rss-reader-link {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--home-border);
+  border-radius: var(--home-radius);
+  background: var(--home-card);
   text-decoration: none;
-  border-bottom: 1px solid transparent;
-  transition: border-color 160ms ease;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
-.rss-readers a:hover { border-bottom-color: currentColor; }
+.rss-reader-link:hover,
+.rss-reader-link:focus-visible {
+  border-color: var(--home-accent-line);
+}
 
-.rss-readers span {
-  display: block;
-  margin-top: 0.3rem;
+.rss-reader-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--home-heading);
+  transition: color 150ms ease;
+}
+
+.rss-reader-arrow {
+  color: var(--home-faint);
+  font-size: 0.85rem;
+  transition: transform 150ms ease, color 150ms ease;
+}
+
+.rss-reader-link:hover .rss-reader-name,
+.rss-reader-link:hover .rss-reader-arrow {
+  color: var(--rss-accent);
+}
+
+.rss-reader-link:hover .rss-reader-arrow {
+  transform: translate(2px, -2px);
+}
+
+.rss-reader-desc {
   font-size: 0.82rem;
-  color: var(--home-muted, var(--secondary));
-  line-height: 1.55;
+  color: var(--home-muted);
+  line-height: 1.5;
 }
 
 /* ---------- 窄屏 ---------- */
 @media (max-width: 640px) {
-  .rss-card { padding: 1.1rem 1rem; }
-
-  /* 地址与复制按钮改为上下排列：横排时地址会被压得只剩几个字符 */
   .rss-feedrow { flex-direction: column; align-items: stretch; }
-  .rss-copy { width: 100%; }
+  .rss-copy:not(.rss-tag-btn):not(.rss-copy--mini) { width: 100%; }
 
   .rss-feeditem { flex-wrap: wrap; }
-  .rss-feedname { max-width: 100%; }
   .rss-feedurl { flex-basis: 100%; order: 3; }
 
-  .rss-hero-icon { width: 48px; height: 48px; border-radius: 13px; }
-  .rss-hero-icon svg { width: 23px; height: 23px; }
+  .rss-post-link {
+    grid-template-columns: minmax(0, 1fr) 14px;
+    grid-template-rows: auto auto;
+    gap: 4px 10px;
+    padding: 12px 8px;
+    margin: 0 -8px;
+  }
 
-  /* 窄屏标签网格压到两列，省得小卡片挤成一条 */
-  .rss-taglist { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .rss-post-body { grid-area: 1 / 1; }
+  .rss-post-date { grid-area: 2 / 1; }
+  .rss-post-arrow { grid-area: 1 / 2; }
+
+  .rss-readers { grid-template-columns: 1fr; }
 }
 
-/* 减少动态：去掉悬停位移与过渡 */
 @media (prefers-reduced-motion: reduce) {
   .rss-copy,
-  .rss-post,
+  .rss-post-link,
   .rss-post-title,
-  .rss-readers a { transition: none; }
+  .rss-post-arrow,
+  .rss-reader-link,
+  .rss-reader-arrow { transition: none; }
   .rss-copy:active { transform: none; }
 }

@@ -1,170 +1,294 @@
 /* =========================================================
-   /stats/ 站点统计页样式
-   ---------------------------------------------------------
-   全部走主题变量（--theme / --entry / --border / --secondary / --primary），
-   浅色与深色自动适配；强调色复用首页的 --home-accent，取不到时退回品牌蓝。
+   /stats/ 站点统计页样式（统一 16px 栅格 + 细腻图表 + 结构一致骨架屏）
    ========================================================= */
 
 .stats-page {
-  --stats-accent: var(--home-accent, #4d6bfe);
-  --stats-up: #2ea043;
-  --stats-down: #d1242f;
+  --stats-accent: var(--home-accent, #2563eb);
+  --stats-up: #16a34a;
+  --stats-down: #dc2626;
 }
 
 html[data-theme="dark"] .stats-page {
-  --stats-up: #3fb950;
-  --stats-down: #f85149;
+  --stats-up: #4ade80;
+  --stats-down: #f87171;
 }
 
-.stats-header { margin-bottom: 1.2rem; }
+.stats-root { margin-bottom: var(--space-6); }
 
-.stats-root { margin-bottom: 1.2rem; }
-
-/* ---------- 工具条：时间范围 + 完整看板入口 ---------- */
+/* ---------- 工具条：分段控件 + 外部入口 ---------- */
 .stats-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
+  gap: var(--space-3);
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1.1rem;
+  margin-bottom: var(--space-4);
 }
 
-.stats-ranges { display: inline-flex; gap: 0.35rem; }
+.stats-ranges {
+  position: relative;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--code-bg);
+  border: 1px solid var(--home-border);
+  border-radius: 8px;
+}
+
+/* Motion 风格共享滑块：切换时间范围时带弹簧平滑滑向激活项 */
+.stats-range-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: 0;
+  border-radius: 6px;
+  background: var(--theme);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 380ms var(--home-ease-out),
+    width 380ms var(--home-ease-out),
+    opacity 140ms ease;
+  transition-timing-function: var(--ease-spring-toggle, var(--home-ease-out)), var(--ease-spring-toggle, var(--home-ease-out)), ease;
+}
+
+.stats-range-thumb.is-ready {
+  opacity: 1;
+}
+
+html[data-theme="dark"] .stats-range-thumb {
+  background: var(--tertiary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
 
 .stats-range {
-  padding: 0.3rem 0.85rem;
+  position: relative;
+  z-index: 1;
+  padding: 5px 12px;
   font-size: 0.82rem;
-  color: var(--secondary);
-  background: var(--entry);
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  font-weight: 500;
+  color: var(--home-muted);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
   cursor: pointer;
-  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+  transition: color 160ms ease;
 }
 
-.stats-range:hover { color: var(--primary); border-color: var(--secondary); }
+.stats-range:hover { color: var(--home-heading); }
 
 .stats-range.is-active {
-  color: #fff;
-  background: var(--stats-accent, #4d6bfe);
-  border-color: var(--stats-accent, #4d6bfe);
+  color: var(--home-heading);
+  font-weight: 600;
+}
+
+/* 滑块未就绪时的兜底底色（无 JS 或首帧） */
+.stats-ranges:not(.has-thumb) .stats-range.is-active {
+  background: var(--theme);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+html[data-theme="dark"] .stats-ranges:not(.has-thumb) .stats-range.is-active {
+  background: #23252c;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .stats-full-link {
   font-size: 0.82rem;
-  color: var(--secondary);
+  color: var(--home-muted);
   text-decoration: none;
-  border-bottom: 1px dashed var(--border);
+  transition: color 150ms ease;
 }
 
-.stats-full-link:hover { color: var(--primary); border-bottom-color: var(--secondary); }
+.stats-full-link:hover { color: var(--stats-accent); }
 
-/* ---------- 指标卡 ---------- */
+/* ---------- 指标卡（统一 16px 间距，无冗余阴影与假交互） ---------- */
 .stats-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 0.7rem;
-  margin-bottom: 0.9rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
 .stats-card {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.85rem 0.95rem;
-  background: var(--entry);
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 8px);
+  gap: 6px;
+  padding: var(--space-4) 18px;
+  background: var(--home-card);
+  border: 1px solid var(--home-border);
+  border-radius: var(--home-radius);
 }
 
-.stats-card-label { font-size: 0.76rem; color: var(--secondary); }
+.stats-card-label {
+  font-size: 0.78rem;
+  color: var(--home-muted);
+}
 
 .stats-card-value {
-  font-size: 1.5rem;
-  font-weight: 600;
-  line-height: 1.15;
-  color: var(--primary);
+  font-family: var(--home-font-mono);
+  font-size: 1.48rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--home-heading);
   font-variant-numeric: tabular-nums;
 }
 
-.stats-delta { font-size: 0.74rem; color: var(--secondary); }
+/* ---------- NumberFlow 逐位数字滚轮（零依赖纯 CSS/JS） ---------- */
+.nf-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  vertical-align: bottom;
+}
+
+.nf-digit {
+  display: inline-flex;
+  flex-direction: column;
+  height: 1.2em;
+  line-height: 1.2em;
+  overflow: hidden;
+  /* 轻微上下边缘渐隐，让滚轮穿过窗格边缘时更柔和 */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+}
+
+.nf-track {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(var(--nf-d, 0) * -10%));
+  transition: transform 560ms var(--home-ease-out);
+  transition-timing-function: var(--ease-spring-ui, var(--home-ease-out));
+  transition-delay: calc(var(--nf-i, 0) * 26ms);
+  will-change: transform;
+}
+
+.nf-track > span {
+  display: block;
+  height: 1.2em;
+  line-height: 1.2em;
+  text-align: center;
+}
+
+.nf-static {
+  display: inline-block;
+  line-height: 1.2em;
+  white-space: pre;
+}
+
+/* 切换时间范围请求未命中缓存时：保留指标卡与面板原位，仅柔和降低图表面板不透明度 */
+.stats-body.is-fetching .stats-panel {
+  opacity: 0.58;
+  transition: opacity 160ms ease;
+}
+
+.stats-delta {
+  font-family: var(--home-font-mono);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--home-faint);
+  min-height: 1.1em;
+}
 .stats-delta.is-up { color: var(--stats-up); }
 .stats-delta.is-down { color: var(--stats-down); }
 
 /* ---------- 面板（趋势 / 各维度表格） ---------- */
 .stats-panel {
-  padding: 0.95rem 1rem;
-  margin-bottom: 0.9rem;
-  background: var(--entry);
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 8px);
+  padding: 20px;
+  margin-bottom: var(--space-4);
+  background: var(--home-card);
+  border: 1px solid var(--home-border);
+  border-radius: var(--home-radius);
 }
 
 .stats-panel-title {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
   align-items: baseline;
-  margin: 0 0 0.75rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--primary);
+  margin: 0 0 var(--space-4);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--home-heading);
 }
 
-.stats-panel-hint { font-size: 0.74rem; font-weight: 400; color: var(--secondary); }
+.stats-panel-hint {
+  font-family: var(--home-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.74rem;
+  font-weight: 400;
+  color: var(--home-faint);
+}
 
 .stats-online {
   display: inline-flex;
-  gap: 0.35rem;
+  gap: 6px;
   align-items: center;
   margin-left: auto;
+  font-family: var(--home-font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 0.74rem;
-  font-weight: 400;
-  color: var(--secondary);
+  font-weight: 500;
+  color: var(--home-muted);
 }
 
 .stats-online i {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   background: var(--stats-up);
   border-radius: 50%;
 }
 
-.stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
 .stats-grid .stats-panel { margin-bottom: 0; }
 
-/* ---------- 趋势柱状图 ---------- */
+/* ---------- 趋势柱状图（细腻水平参考线 + 单色克制柱体） ---------- */
 .stats-chart {
   display: flex;
   align-items: flex-end;
-  gap: 2px;
-  height: 130px;
-  padding-bottom: 2px;
+  justify-content: space-between;
+  gap: 6px;
+  height: 144px;
+  padding-top: 8px;
+  border-bottom: 1px solid var(--home-border);
+  background-image:
+    linear-gradient(to bottom, var(--home-border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--home-border) 1px, transparent 1px);
+  background-size: 100% 1px;
+  background-position: 0 33%, 0 66%;
+  background-repeat: no-repeat;
 }
 
 .stats-bar {
   flex: 1 1 0;
-  min-height: 2px;
-  background: linear-gradient(180deg, var(--stats-accent, #4d6bfe), color-mix(in srgb, var(--stats-accent, #4d6bfe) 55%, transparent));
-  border-radius: 2px 2px 0 0;
-  transition: opacity 150ms ease;
+  max-width: 44px;
+  min-height: 3px;
+  background: var(--stats-accent);
+  opacity: 0.85;
+  border-radius: 3px 3px 0 0;
+  transition: height 360ms var(--home-ease-out), opacity 140ms ease;
 }
 
-.stats-bar:hover { opacity: 0.65; }
+.stats-chart:hover .stats-bar { opacity: 0.35; }
+.stats-chart .stats-bar:hover { opacity: 1; }
 
 .stats-chart-axis {
   display: flex;
   justify-content: space-between;
-  margin-top: 0.4rem;
+  margin-top: var(--space-2);
+  font-family: var(--home-font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 0.72rem;
-  color: var(--secondary);
+  color: var(--home-faint);
 }
 
-/* ---------- 表格（标签 + 条形 + 数值） ---------- */
-/* 必须显式写 display: table —— 主题 core/reset.css 里有一条 HTML5 重置
-   `main, nav, section, table { display: block }`，会把表格变成块盒，
-   导致行宽随内容收缩（每个面板宽度都不一样）。 */
+/* ---------- 表格（标签 + 细条形 + 等宽数值） ---------- */
 .stats-table {
   display: table;
   width: 100%;
@@ -173,66 +297,112 @@ html[data-theme="dark"] .stats-page {
 }
 
 .stats-table td {
-  padding: 0.3rem 0;
-  font-size: 0.82rem;
-  border-bottom: 1px solid var(--border);
+  padding: 8px 0;
+  font-size: 0.84rem;
+  border-bottom: 1px solid var(--home-border);
   vertical-align: middle;
 }
 
 .stats-table tr:last-child td { border-bottom: none; }
 
-/* 标签列不指定宽度：在 fixed 布局下自动吃掉剩余宽度（约 46%） */
 .stats-cell-label {
   overflow: hidden;
-  color: var(--content);
+  color: var(--home-text);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* 条形列：整列铺一条浅色轨道，实心部分按占比填充 —— 视觉上"铺满卡片"，
-   同时仍然忠实表达比例关系。用一个绝对定位的 ::before 画轨道，
-   span 的百分比宽度即相对同一内容区，两者天然对齐。 */
 .stats-cell-bar {
   position: relative;
-  width: 42%;
-  padding-right: 0.75rem !important;
+  width: 38%;
+  padding-right: 12px !important;
 }
 
 .stats-cell-bar::before {
   position: absolute;
   top: 50%;
-  right: 0.75rem;
+  right: 12px;
   left: 0;
-  height: 7px;
-  margin-top: -3.5px;
-  background: var(--border);
-  border-radius: 4px;
+  height: 4px;
+  margin-top: -2px;
+  background: var(--home-border);
+  border-radius: 2px;
   content: '';
 }
 
 .stats-cell-bar span {
   position: relative;
   display: block;
-  height: 7px;
-  background: var(--stats-accent, #4d6bfe);
-  border-radius: 4px;
+  height: 4px;
+  background: var(--stats-accent);
+  border-radius: 2px;
   opacity: 0.85;
 }
 
 .stats-cell-num {
-  width: 12%;
-  padding-left: 0.5rem;
-  color: var(--secondary);
-  text-align: right;
+  width: 14%;
+  padding-left: 8px;
+  font-family: var(--home-font-mono);
   font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  color: var(--home-muted);
+  text-align: right;
 }
+
+/* ---------- 结构一致骨架屏 ---------- */
+@keyframes stats-shimmer {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+
+.skel-bar {
+  display: block;
+  border-radius: 4px;
+  background: var(--home-border);
+  animation: stats-shimmer 1.4s ease-in-out infinite;
+}
+
+.skel-label { width: 46%; height: 12px; }
+.skel-val { width: 64%; height: 26px; margin: 2px 0; }
+.skel-delta { width: 32%; height: 12px; }
+.skel-title { width: 88px; height: 16px; }
+.skel-tick { width: 44px; height: 11px; }
+
+.stats-skel-chart {
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.skel-col {
+  flex: 1 1 0;
+  border-radius: 3px 3px 0 0;
+}
+
+.skel-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.skel-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38% 14%;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--home-border);
+}
+
+.skel-row:last-child { border-bottom: none; }
+.skel-row-lbl { height: 13px; }
+.skel-row-track { height: 4px; width: 100%; }
+.skel-row-num { height: 13px; width: 70%; justify-self: end; }
 
 /* ---------- 状态文案与脚注 ---------- */
 .stats-loading, .stats-empty, .stats-error {
   margin: 0;
-  padding: 1.4rem 0;
+  padding: 24px 0;
   font-size: 0.86rem;
-  color: var(--secondary);
+  color: var(--home-muted);
   text-align: center;
 }
 
@@ -240,85 +410,36 @@ html[data-theme="dark"] .stats-page {
 .stats-error a { color: inherit; }
 
 .stats-note {
-  margin: 0.4rem 0 0;
-  font-size: 0.76rem;
-  line-height: 1.7;
-  color: var(--secondary);
+  margin: var(--space-2) 0 0;
+  font-size: 0.78rem;
+  line-height: 1.65;
+  color: var(--home-faint);
   text-indent: 0;
 }
 
-/* ---------- 文章页 meta 行里的「本文浏览量」（由 stats.js 注入） ---------- */
-/* 复用 .post-meta 既有的 span 排版，这里只保证数字等宽、不换行、与其它 meta 同级灰 */
 .post-views {
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-/* ========== 与全站一致的鼠标光效 + 入场动画（不含 3D 倾斜） ==========
-   光效与倾斜由 site.js 统一驱动（卡片需命中 CARD_SELECTOR，已包含这两个类）：
-   · --tilt-max: 0  → 显式告诉 site.js「只给光效，不要倾斜」（未声明时默认 4deg）
-   · 光晕层用 z-index:-1 + isolation:isolate 放在卡片底色之上、正文之下，
-     这样光斑照亮卡片但不会把表格文字糊掉（home.css 里卡片是直接盖在内容上的，
-     这里内容更密，故调整层次）。 */
-.stats-card,
-.stats-panel {
-  position: relative;
-  isolation: isolate;
-  --tilt-max: 0;
-  --home-lift: 0px;
-  translate: 0 var(--home-lift, 0px);
-  transition:
-    translate var(--lift-dur, 500ms) var(--home-ease-out),
-    border-color 300ms ease,
-    box-shadow 360ms var(--home-ease-out);
-}
-
-/* 手电筒光晕：光斑跟随指针（--gx / --gy / --gs 由 site.js 写入） */
-.stats-card::before,
-.stats-panel::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: radial-gradient(calc(var(--gs, 200px) / 2) circle at var(--gx, 50%) var(--gy, 50%), var(--home-glare-core) 0%, var(--home-glare-mid) 45%, var(--home-glare-edge) 72%, transparent 88%);
-  opacity: 0;
-  transition: opacity 200ms ease;
-  content: '';
-  pointer-events: none;
-}
-
-.stats-card.is-pointed::before,
-.stats-panel.is-pointed::before { opacity: 1; }
-
-/* 边框高亮：.is-pointed > .ds-glow-border 的规则在 home.css，命中即生效 */
-.stats-card:hover,
-.stats-panel:hover { border-color: var(--home-accent-line); }
-
-/* 入场动画：沿用 home.css 已定义的 reveal-card 关键帧（上浮 + 轻微放大） */
-html.js .reveal-item.is-in.stats-card,
-html.js .reveal-item.is-in.stats-panel {
-  animation-name: reveal-card;
-  animation-duration: 0.6s;
-}
-
-/* 精细指针且允许动效时：物理上浮 + 阴影（与首页/关于页卡片一致） */
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .stats-card:hover,
-  .stats-panel:hover {
-    --home-lift: -4px;
-    --lift-dur: 400ms;
-    box-shadow: var(--home-shadow-lg);
-  }
-}
-
 /* ---------- 窄屏 ---------- */
+@media (max-width: 900px) {
+  .stats-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 @media (max-width: 768px) {
   .stats-grid { grid-template-columns: minmax(0, 1fr); }
-  .stats-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .stats-card-value { font-size: 1.25rem; }
-  .stats-chart { height: 96px; }
-  /* 标签列保持自动（吃掉剩余宽度），只把条形与数值列收窄一点 */
-  .stats-cell-bar { width: 36%; }
-  .stats-cell-num { width: 14%; }
+  .stats-chart { height: 108px; }
+  .stats-cell-bar { width: 34%; }
+  .stats-cell-num { width: 16%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel-bar { animation: none; opacity: 0.65; }
+  .stats-bar,
+  .stats-range-thumb,
+  .nf-track { transition: none !important; }
 }

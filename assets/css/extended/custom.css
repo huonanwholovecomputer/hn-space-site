@@ -85,14 +85,16 @@ img {
 }
 
 .post-related {
-  margin-top: 1.6em;
-  padding-top: 0.8em;
+  margin-top: 24px;
+  padding-top: 16px;
   border-top: 1px solid var(--border);
 }
 
 .post-related h3 {
-  font-size: 1.05em;
-  margin-bottom: 0.5em;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--home-heading);
+  margin: 0 0 8px;
 }
 
 .post-related ul {
@@ -102,13 +104,38 @@ img {
 }
 
 .post-related li {
-  padding: 0.25em 0;
+  padding: 0;
+}
+
+.related-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  margin: 0 -12px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--home-heading);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.related-row:hover {
+  background: var(--home-card);
+  color: var(--home-accent);
+}
+
+.related-title {
+  font-weight: 600;
+  font-size: 0.94rem;
 }
 
 .related-date {
-  color: var(--secondary);
-  margin-left: 0.5em;
-  font-size: 0.85em;
+  flex-shrink: 0;
+  font-family: var(--home-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--home-faint);
+  font-size: 0.8rem;
 }
 
 /* 导航 logo：主题的 header partial 只给了 height（默认 "30"）、没有 width ⇒

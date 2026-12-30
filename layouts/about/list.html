@@ -11,7 +11,7 @@
 
   <div class="about-container">
 
-    {{/* ================= 简介 + 快速事实 ================= */}}
+    {{/* ================= 简介 + 基础信息条 ================= */}}
     <section class="about-intro" aria-labelledby="about-intro-title">
       <div class="about-copy">
         <h2 id="about-intro-title" class="visually-hidden">简介</h2>
@@ -19,29 +19,19 @@
         <p>{{ . }}</p>
         {{- end }}
       </div>
-      <div class="about-facts" data-about-row>
-        {{- $factIcons := slice "user" "monitor" "award" "globe" }}
-        {{- range $i, $f := $a.quickFacts }}
-        <div class="about-quick-card">
-          <span class="about-quick-icon" aria-hidden="true">
-            {{- partial "icon.html" (dict "name" (index $factIcons $i)) }}
-          </span>
-          <span class="about-quick-value">{{ $f.value }}</span>
-          <span class="about-quick-label">{{ $f.label }}</span>
+      <dl class="about-facts">
+        {{- range $a.quickFacts }}
+        <div class="about-fact-item">
+          <dt>{{ .label }}</dt>
+          <dd>{{ .value }}</dd>
         </div>
         {{- end }}
-      </div>
+      </dl>
     </section>
-
-    {{/* 「常用软件 / Toolbox」板块已整块移除（2026-09-30）。
-         相关样式（.about-tile / .office-row / .tile-bg--*）、数据（data/about.yaml 的 office）、
-         图标资源（static/img/app-icons/*.png 与 icon.html 的 img 型字典）也一并删了。
-         想恢复：git show 6bd9cfd 取模板与样式、git show <本次提交> 之前取数据与图标。 */}}
 
     {{/* ================= 编程方向 ================= */}}
     <section class="about-section" id="dev" aria-labelledby="dev-title">
       <div class="section-head">
-        <p class="section-eyebrow">Coding</p>
         <h2 id="dev-title" class="section-title">编程方向</h2>
       </div>
       <div class="about-row dev-row" data-about-row>
@@ -60,7 +50,6 @@
     {{/* ================= 成长经历 ================= */}}
     <section class="about-section" id="journey" aria-labelledby="journey-title">
       <div class="section-head">
-        <p class="section-eyebrow">Journey</p>
         <h2 id="journey-title" class="section-title">成长经历</h2>
       </div>
       <div class="about-row exp-row" data-about-row>
@@ -80,7 +69,6 @@
     {{/* ================= 竞赛 ================= */}}
     <section class="about-section" id="competitions" aria-labelledby="competitions-title">
       <div class="section-head">
-        <p class="section-eyebrow">Competitions</p>
         <h2 id="competitions-title" class="section-title">竞赛经历</h2>
       </div>
 
@@ -89,7 +77,7 @@
       <div data-about-row>
         <div class="about-comp-featured">
           <div class="comp-featured-head">
-            <span class="about-comp-icon about-comp-icon--{{ $c.icon }}" aria-hidden="true">{{ partial "icon.html" (dict "name" $c.icon) }}</span>
+            <span class="about-comp-icon" aria-hidden="true">{{ partial "icon.html" (dict "name" $c.icon) }}</span>
             <div class="comp-featured-title">
               <p class="comp-fullname">{{ $c.fullName }}</p>
               <h3>{{ $c.name }}</h3>
@@ -106,19 +94,6 @@
             {{- end }}
           </ol>
 
-          {{/* 证书入口：把证书当"纸"摆出来（一小叠，按真实比例）。
-                2026-10-26 用户要求：**两张纸各自是一张证书入口** —— 点哪张就放大哪张，
-                不再是一整组画廊，也没有「上一张 / 下一张」了。
-                所以每个 .cert-paper__sheet 自己就是一个 <a data-cert-viewer>，各带自己那条
-                data-cert-item；外层 .comp-cert-paper 退成普通容器
-                （嵌套 <a> 是非法 HTML，可点击的必须是纸本身）。
-                每张纸仍然是 href="大图" + data-lightbox：无 JS 时点开就是那张大图，
-                有 JS 时 cert-viewer.js 在捕获阶段接手。
-                注意 data-cert-item 只写 `| jsonify`，**不要**再套 htmlEscape：
-                Go 模板在属性上下文已经自动转义一次，套两层会变成 &amp;#34;，
-                浏览器 getAttribute 拿到的是字面量 &#34; → JSON.parse 直接失败。
-                卡片里的 3D 倾斜与光斑不走这里的 JS：.cert-paper__stack 是 site.js 的
-                卡片成员，由它写 --rx/--ry/--gx/--gy，本模板不加载任何脚本。 */}}
           {{- with $c.certs }}
           <div class="comp-certs-bar">
             <div class="comp-cert-paper">
@@ -134,8 +109,8 @@
                 {{- end }}
               </div>
               <div class="cert-paper__text">
-                <span class="cert-paper__label">查看获奖证书</span>
-                <span class="cert-paper__meta">{{ if gt (len .) 1 }}点任一张放大{{ else }}点开看大图{{ end }}</span>
+                <span class="cert-paper__label">获奖证书</span>
+                <span class="cert-paper__meta">点击放大</span>
               </div>
             </div>
             {{- with $c.certsNote }}
@@ -153,8 +128,8 @@
         {{- if not $c.featured }}
         <div class="about-comp-card">
           <div class="comp-card-head">
-            <span class="about-comp-icon about-comp-icon--{{ $c.icon }}" aria-hidden="true">{{ partial "icon.html" (dict "name" $c.icon) }}</span>
-            <span class="comp-status">{{ $c.status }}</span>
+            <span class="about-comp-icon" aria-hidden="true">{{ partial "icon.html" (dict "name" $c.icon) }}</span>
+            <span class="comp-status-plain">{{ $c.status }}</span>
           </div>
           {{- with $c.fullName }}
           <p class="comp-fullname">{{ . }}</p>
@@ -172,8 +147,10 @@
     {{/* ================= 联系 ================= */}}
     <section class="about-section" id="contact" aria-labelledby="contact-title">
       <div class="contact-panel">
-        <h2 id="contact-title">一起交流技术？</h2>
-        <p>无论是教程建议、项目合作还是交换友链，都欢迎联系我。</p>
+        <div class="contact-copy">
+          <h2 id="contact-title">联系我</h2>
+          <p>教程问题、项目交流或交换友链，直接发邮件或在 GitHub 找我。</p>
+        </div>
         <div class="contact-actions">
           <a class="btn btn-primary" href="{{ (index site.Data.profile.links "email") | default "mailto:2700612507@qq.com" }}">发邮件</a>
           <a class="btn btn-secondary" href="{{ index site.Data.profile.links "github" }}" rel="noopener" target="_blank">GitHub</a>

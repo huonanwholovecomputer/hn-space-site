@@ -979,6 +979,7 @@
     /* closing：正在退场（见 S.closing 的注释）。这段窗口里纸还在浮层里、仍是点击目标，
        必须在这里挡住 —— 否则退场会被"重新打开"打断，纸停在退场末帧不回来。 */
     if (S.open || S.closing) return;
+    window.dispatchEvent(new CustomEvent('hn:close-popovers', { detail: { except: 'cert' } }));
     endThumbPress();                   /* 抬手时已经摘过一次；这里兜底，别把按下态带进浮层 */
     var items = readItems(link);
     if (!items.length) return;         /* 解析失败：交回浏览器（href 是原图） */

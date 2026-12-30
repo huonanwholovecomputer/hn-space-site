@@ -9,14 +9,14 @@
 :root {
   --main-width: 1120px;                 /* 页面外壳与首页统一 */
   --nav-width: 1120px;                  /* 顶部导航与首页统一 */
-  --primary: rgb(17, 24, 39);            /* 标题/正文主色 → 首页 heading */
-  --secondary: rgb(92, 106, 125);        /* 次要文字 → 首页 muted */
-  --tertiary: rgb(219, 227, 238);        /* hover 边框/浅色块 */
-  --border: rgb(227, 233, 241);          /* 边框 → 首页 border */
-  --entry: rgb(248, 250, 252);           /* 卡片底色 → 首页 card */
-  --content: rgb(57, 70, 90);            /* 正文 → 首页 text */
-  --code-bg: rgb(243, 246, 251);         /* 行内代码/浅色块 */
-  --radius: 12px;
+  --primary: #111318;                   /* 标题/正文主色 → 首页 heading */
+  --secondary: #5b6472;                 /* 次要文字 → 首页 muted */
+  --tertiary: #e2e5eb;                  /* hover 边框/浅色块 */
+  --border: #e6e8ec;                    /* 边框 → 首页 border */
+  --entry: #f7f8fa;                     /* 卡片底色 → 首页 card */
+  --content: #374151;                   /* 正文 → 首页 text */
+  --code-bg: #f2f4f7;                   /* 行内代码/浅色块 */
+  --radius: 10px;
 }
 
 /* 全站背景统一：浅色下所有页面与首页一致（白色），不再区分列表页/单页 */
@@ -25,15 +25,15 @@ body.list {
 }
 
 :root[data-theme="dark"] {
-  --theme: rgb(10, 13, 19);          /* 深色全局底色 → 近黑带微蓝（原 #121a2b 蓝调偏显眼） */
-  --primary: rgb(238, 242, 248);
-  --secondary: rgb(148, 161, 181);
-  --tertiary: rgb(40, 47, 62);
-  --border: rgb(33, 40, 54);
-  --entry: rgb(21, 25, 35);
-  --content: rgb(194, 204, 218);
-  --code-bg: rgb(15, 18, 25);
-  --radius: 12px;
+  --theme: #0b0c0e;                     /* 深色全局底色 → 克制的深灰黑（视觉降噪） */
+  --primary: #f2f4f7;
+  --secondary: #8e95a2;
+  --tertiary: #23252b;
+  --border: #23252b;
+  --entry: #141518;
+  --content: #c7cbd1;
+  --code-bg: #101114;
+  --radius: 10px;
 }
 
 /* ---------- 主题切换过渡 ----------
@@ -109,28 +109,18 @@ summary:focus-visible {
 .page-header,
 .post-header {
   position: relative;
-  margin-bottom: 28px;
-  background: var(--home-hero-bg);
-  border: 1px solid var(--home-border);
-  border-radius: 18px;
-  padding: clamp(24px, 4vw, 38px) clamp(22px, 3vw, 34px);
-}
-
-.page-header::before,
-.post-header::before {
-  content: "";
-  display: block;
-  width: 38px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--home-accent);
-  margin-bottom: 18px;
+  margin-bottom: 32px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--home-border);
+  border-radius: 0;
+  padding: 12px 0 24px;
 }
 
 .page-header h1,
 .post-title {
   font-weight: 800;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   color: var(--home-heading);
 }
 
@@ -203,6 +193,7 @@ summary:focus-visible {
 
 .header-nav {
   pointer-events: auto;
+  align-items: center;
   flex-wrap: nowrap;
   width: var(--nav-width);              /* 顶部铺满（1120px 纯长度，可平滑过渡） */
   max-width: 100%;                      /* 小屏时不超过父容器宽度 */
@@ -223,11 +214,38 @@ summary:focus-visible {
 .header.is-scrolled .header-nav {
   width: 960px;                         /* 纯 px，与顶部值同单位 → 平滑收缩 */
   background: var(--home-card);            /* 降级：不支持 color-mix 时用纯色 */
-  background: color-mix(in srgb, var(--home-card) 40%, transparent);
-  -webkit-backdrop-filter: blur(26px) saturate(1.6);
-  backdrop-filter: blur(26px) saturate(1.6);
-  border-color: var(--home-border);
-  box-shadow: var(--home-shadow);
+  background: color-mix(in srgb, var(--home-card) 58%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.75);
+  backdrop-filter: blur(22px) saturate(1.75);
+  border-color: color-mix(in srgb, var(--home-border) 85%, rgba(255, 255, 255, 0.35));
+  /* 苹果式液态玻璃边缘高光（全浏览器通用） */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.06),
+    0 10px 28px -12px rgba(15, 23, 42, 0.16);
+}
+
+:root[data-theme="dark"] .header.is-scrolled .header-nav {
+  background: color-mix(in srgb, var(--home-card) 52%, transparent);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.48),
+    0 14px 36px -14px rgba(0, 0, 0, 0.62);
+}
+
+/* Liquid Glass 光学边缘折射（仅 Chromium 桌面端 + 未关闭液态玻璃 + 未开启减少动态）：
+   中心区法线为中性（导航文字 100% 锐利），仅胶囊外圈 22% 边缘产生透镜微折射。 */
+@media (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+  html.has-liquid-glass:not(.fx-off-glass) .header.is-scrolled .header-nav {
+    background: color-mix(in srgb, var(--home-card) 42%, transparent);
+    -webkit-backdrop-filter: url(#hn-liquid-glass) blur(10px) saturate(1.9);
+    backdrop-filter: url(#hn-liquid-glass) blur(10px) saturate(1.9);
+  }
+
+  :root[data-theme="dark"].has-liquid-glass:not(.fx-off-glass) .header.is-scrolled .header-nav {
+    background: color-mix(in srgb, var(--home-card) 38%, transparent);
+  }
 }
 
 @media (min-width: 1560px) {
@@ -268,31 +286,48 @@ body.list:has(.home-page) main.main {
   text-decoration: none;
 }
 
+.logo-switches {
+  align-items: center;
+}
+
+.theme-toggle {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--secondary);
+  transition: color 0.18s ease, transform 0.18s var(--home-ease-out, ease-out);
+}
+
 .theme-toggle:hover {
   color: var(--home-accent);
 }
 
+.theme-toggle:active {
+  transform: scale(0.92);
+}
+
 /* 主题按钮图标：显示「当前模式」而非「下一个模式」。
-   覆盖 PaperMod 默认逻辑（深色隐藏月亮、浅色隐藏太阳，
-   即图标始终指向可切换到的模式）。
-   改为：当前深色 → 显示月亮；当前浅色 → 显示太阳；
-   跟随系统时按实际生效主题显示。 */
+   必须用 display: block 而非 inline，否则 SVG 坐在文字基线上会被往上顶偏 ~3px。 */
 .theme-toggle .moon,
 .theme-toggle .sun {
   display: none;
 }
 
 html[data-theme="dark"] .theme-toggle .moon {
-  display: inline;
+  display: block;
 }
 
 html[data-theme="light"] .theme-toggle .sun {
-  display: inline;
+  display: block;
 }
 
 /* 兼容无 data-theme 的兜底（理论上不会出现，auto 模式 JS 总会设置） */
 html:not([data-theme]) .theme-toggle .sun {
-  display: inline;
+  display: block;
 }
 
 /* ---------- 主题模式提示气泡 ---------- */
@@ -386,8 +421,9 @@ html:not([data-theme]) .theme-toggle .sun {
 .post-entry,
 .searchResults li {
   position: relative;
-  box-shadow: var(--home-shadow);
-  --tilt-max: 4deg;
+  box-shadow: none;
+  border-radius: var(--radius);
+  --tilt-max: 3deg;
   --tilt-persp: 900px;
   --home-lift: 0px;
   --home-press: 1;
@@ -399,8 +435,8 @@ html:not([data-theme]) .theme-toggle .sun {
     transform var(--tilt-dur, 640ms) var(--home-ease-out),
     translate var(--lift-dur, 900ms) var(--home-ease-out),
     box-shadow 360ms var(--home-ease-out),
-    background-color 300ms ease,
-    border-color 300ms ease;
+    background-color 220ms ease,
+    border-color 220ms ease;
 }
 
 .post-entry.is-tilting,
@@ -484,42 +520,43 @@ html:not([data-theme]) .theme-toggle .sun {
 .archive-meta {
   font-family: var(--home-font-mono);
   font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- 标签徽章（标签页 + 文章底部） ---------- */
+/* 视觉降噪：常态克制中性，仅悬停点亮强调色，收紧圆角 */
 .terms-tags a,
 .post-tags a {
   font-family: var(--home-font-mono);
-  font-size: 0.82rem;
-  color: var(--home-accent);
-  background: var(--home-accent-soft);
-  border: 1px solid var(--home-accent-line);
-  border-radius: 999px;
-  padding: 4px 14px;
-  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+  font-size: 0.8rem;
+  color: var(--home-muted);
+  background: var(--code-bg);
+  border: 1px solid var(--home-border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
 .terms-tags a:hover,
 .post-tags a:hover {
-  color: #ffffff;
-  background: var(--home-accent);
-  border-color: var(--home-accent);
-  transform: translateY(-1px);
+  color: var(--home-accent);
+  background: var(--home-accent-soft);
+  border-color: var(--home-accent-line);
 }
 
 .post-tags a {
-  line-height: 28px;
+  line-height: 26px;
 }
 
 /* ---------- 搜索 ---------- */
 .searchbox input {
-  padding: 12px 18px;
-  font-weight: 600;
+  padding: 12px 16px;
+  font-weight: 500;
   color: var(--home-heading);
   background: var(--home-card);
-  border: 2px solid var(--home-border);
-  border-radius: 12px;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  border: 1px solid var(--home-border);
+  border-radius: 8px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .searchbox input:focus {
@@ -531,21 +568,19 @@ html:not([data-theme]) .theme-toggle .sun {
 .pagination a {
   background: var(--home-accent);
   color: #ffffff;
-  border-radius: 12px;
+  border-radius: 8px;
   font-weight: 600;
-  transition: background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+  transition: background-color 0.16s ease;
 }
 
 .pagination a:hover {
   background: var(--home-accent-strong);
   color: #ffffff;
-  transform: translateY(-1px);
-  box-shadow: var(--home-shadow);
 }
 
 .paginav {
-  border-radius: 12px;
-  transition: border-color 0.18s ease;
+  border-radius: var(--radius);
+  transition: border-color 0.16s ease;
 }
 
 .paginav:hover {
@@ -594,10 +629,11 @@ details.toc summary:hover {
 }
 
 .md-content blockquote {
-  border-inline-start: 3px solid var(--home-accent);
-  background: var(--home-accent-soft);
-  border-radius: 0 12px 12px 0;
-  padding: 14px 18px;
+  border-inline-start: 2px solid var(--home-border);
+  background: transparent;
+  border-radius: 0;
+  padding: 4px 0 4px 16px;
+  color: var(--home-muted);
 }
 
 .md-content blockquote p:not(:last-child) {
@@ -605,15 +641,15 @@ details.toc summary:hover {
 }
 
 .post-content code:not(pre code) {
-  background: var(--home-accent-soft);
-  color: var(--home-accent-strong);
-  border: 1px solid var(--home-accent-line);
-  border-radius: 6px;
-  padding: 0.15rem 0.4rem;
+  background: var(--code-bg);
+  color: var(--home-heading);
+  border: 1px solid var(--home-border);
+  border-radius: 5px;
+  padding: 0.12rem 0.38rem;
 }
 
 :root[data-theme="dark"] .post-content code:not(pre code) {
-  color: var(--home-accent);
+  color: var(--home-heading);
 }
 
 .md-content mark {
@@ -693,9 +729,13 @@ details.toc summary:hover {
   opacity: 0;
   pointer-events: none;
   transition:
-    left 320ms var(--home-ease-in-out),
-    width 320ms var(--home-ease-in-out),
+    left 380ms var(--home-ease-in-out),
+    width 380ms var(--home-ease-in-out),
     opacity 200ms ease;
+  transition-timing-function:
+    var(--ease-spring-toggle, var(--home-ease-in-out)),
+    var(--ease-spring-toggle, var(--home-ease-in-out)),
+    ease;
 }
 
 .menu-indicator.is-active {
@@ -792,10 +832,10 @@ details.toc summary:hover {
      </div>
    ========================================================= */
 :root {
-  --hn-code-bg: #101827;                     /* 卡片底色（与首页代码卡同一支） */
-  --hn-code-head: #0b1220;                   /* 标题栏：比卡片再深一档，读作「工具条」 */
-  --hn-code-fg: #d3deee;                     /* 正文 */
-  --hn-code-key: #e8eefb;                    /* 键名 / 属性名：近白，压住字符串 */
+  --hn-code-bg: #111318;                     /* 卡片底色（中性深灰黑，与深色基底一致） */
+  --hn-code-head: #0c0e12;                   /* 标题栏：比卡片再深一档 */
+  --hn-code-fg: #d8dee9;                     /* 正文 */
+  --hn-code-key: #eef2f7;                    /* 键名 / 属性名 */
   --hn-code-str: #7dd3fc;                    /* 字符串：天蓝 */
   --hn-code-num: #93c5fd;                    /* 数字：浅蓝 */
   --hn-code-kw: #c4b5fd;                     /* 关键字 true/false/if…：淡紫，唯一的第二色相 */
@@ -879,18 +919,42 @@ details.toc summary:hover {
   outline-offset: 2px;
 }
 
+/* ---------- 复制图标平滑变形（Animate UI / Magic UI 同位叠放交叉过渡） ---------- */
+.copy-ico-stack {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.copy-ico-stack > * {
+  grid-area: 1 / 1;
+}
+
 .code-copy-ico {
   display: block;
   width: 13px;
   height: 13px;
   flex: none;
+  transition:
+    opacity 200ms ease,
+    transform 280ms var(--home-ease-out),
+    filter 200ms ease;
+  transition-timing-function: ease, var(--ease-spring-toggle, var(--home-ease-out)), ease;
+}
+
+.code-copy-ico--copy {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  filter: blur(0);
 }
 
 .code-copy-ico--done {
-  display: none;
+  opacity: 0;
+  transform: scale(0.55) rotate(-16deg);
+  filter: blur(2px);
 }
 
-/* 成功：绿底 + 对勾（与 .copy-btn 的成功态同色，两个组件反馈一致） */
+/* 成功：绿底 + 对勾弹簧旋入 */
 .code-copy.is-done {
   color: #fff;
   background: #238636;
@@ -898,11 +962,15 @@ details.toc summary:hover {
 }
 
 .code-copy.is-done .code-copy-ico--copy {
-  display: none;
+  opacity: 0;
+  transform: scale(0.55) rotate(12deg);
+  filter: blur(2px);
 }
 
 .code-copy.is-done .code-copy-ico--done {
-  display: block;
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  filter: blur(0);
 }
 
 /* 失败：转红但保持描边风格，文案由脚本写成「复制失败」 */
@@ -1129,28 +1197,26 @@ details.toc summary:hover {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 0.3rem 0.8rem;
+  padding: 5px 12px;
   font-family: inherit;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  line-height: 1.5;
-  color: var(--home-accent);
-  background: var(--home-accent-soft);
-  border: 1px solid var(--home-accent-line);
-  border-radius: 999px;
+  line-height: 1.4;
+  color: var(--home-text);
+  background: var(--home-card);
+  border: 1px solid var(--home-border);
+  border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
-  /* 反馈文字在「复制 / 已复制 / 复制失败」之间切换，长度不同会让按钮跳动；
-     钉一个最小宽度，行内的几个按钮宽度也就对齐了。 */
-  min-width: 5.9rem;
+  min-width: 5.2rem;
   font-variant-numeric: tabular-nums;
   transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
 
 .copy-btn:hover {
-  color: #fff;
-  background: var(--home-accent);
-  border-color: var(--home-accent);
+  color: var(--home-accent);
+  background: var(--home-accent-soft);
+  border-color: var(--home-accent-line);
 }
 
 .copy-btn:active {
@@ -1164,9 +1230,28 @@ details.toc summary:hover {
   height: 15px;
 }
 
-/* 复制成功：绿底 + 把「复制」图标换成对勾 */
+/* 复制成功：绿底 + 复制/对勾图标同位平滑变形 */
+.copy-btn-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    opacity 200ms ease,
+    transform 280ms var(--home-ease-out),
+    filter 200ms ease;
+  transition-timing-function: ease, var(--ease-spring-toggle, var(--home-ease-out)), ease;
+}
+
+.copy-btn-ico--copy {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  filter: blur(0);
+}
+
 .copy-btn-ico--done {
-  display: none;
+  opacity: 0;
+  transform: scale(0.55) rotate(-16deg);
+  filter: blur(2px);
 }
 
 .copy-btn.is-done {
@@ -1176,11 +1261,15 @@ details.toc summary:hover {
 }
 
 .copy-btn.is-done .copy-btn-ico--copy {
-  display: none;
+  opacity: 0;
+  transform: scale(0.55) rotate(12deg);
+  filter: blur(2px);
 }
 
 .copy-btn.is-done .copy-btn-ico--done {
-  display: inline-flex;
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  filter: blur(0);
 }
 
 /* 复制失败：保持描边风格但转红，文字由脚本写成「复制失败」 */
@@ -1199,11 +1288,13 @@ details.toc summary:hover {
   color: #fff;
   background: var(--home-accent);
   border-color: var(--home-accent);
-  padding: 0.45rem 1.1rem;
-  font-size: 0.86rem;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 0.85rem;
 }
 
 .copy-btn--strong:hover {
+  color: #fff;
   background: var(--home-accent-strong);
   border-color: var(--home-accent-strong);
 }
@@ -1226,8 +1317,12 @@ details.toc summary:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .copy-btn {
-    transition: none;
+  .copy-btn,
+  .copy-btn-ico,
+  .code-copy-ico,
+  .menu-indicator {
+    transition: none !important;
+    filter: none !important;
   }
 
   .copy-btn:active {

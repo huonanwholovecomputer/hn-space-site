@@ -42,6 +42,13 @@ html.fx-off-tilt .is-tilting {
   --ry: 0deg !important;
 }
 
+/* 液态玻璃关闭态：退回清爽普通半透明顶栏，不跑 SVG 置换滤镜与多层内高光 */
+html.fx-off-glass .header.is-scrolled .header-nav {
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
+  backdrop-filter: blur(18px) saturate(1.4) !important;
+  box-shadow: var(--home-shadow) !important;
+}
+
 /* ---------- 悬浮按钮 ---------- */
 .fx-ui {
   position: fixed;
@@ -62,7 +69,7 @@ html.fx-off-tilt .is-tilting {
   /* 圆角必须写在这里：站点全局有 button:focus-visible { border-radius: 4px }，
      键盘聚焦时会把胶囊掰成方块（灯箱的圆按钮踩过同一个坑）。 */
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--theme); /* 老浏览器兜底 */
   background: color-mix(in srgb, var(--theme) 86%, transparent);
   backdrop-filter: blur(10px);
@@ -122,7 +129,7 @@ html.hn-opener .fx-ui {
   overscroll-behavior: contain;
   padding: 14px 14px 10px;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--theme); /* 兜底 */
   background: color-mix(in srgb, var(--theme) 94%, transparent);
   backdrop-filter: blur(14px);
@@ -182,7 +189,7 @@ html.hn-opener .fx-ui {
   line-height: 1;
   padding: 6px 9px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -231,7 +238,7 @@ html.hn-opener .fx-ui {
   color: var(--home-faint);
 }
 
-/* ---------- 开关本体 ---------- */
+/* ---------- 开关本体（Animate UI / iOS 物理按压拉伸 + 弹簧落位） ---------- */
 .fx-sw {
   position: relative;
   flex-shrink: 0;
@@ -242,7 +249,7 @@ html.hn-opener .fx-ui {
   border-radius: 999px;
   background: color-mix(in srgb, var(--content) 16%, transparent);
   cursor: pointer;
-  transition: background-color 180ms ease, border-color 180ms ease;
+  transition: background-color 200ms ease, border-color 200ms ease;
 }
 
 .fx-sw::after {
@@ -252,10 +259,17 @@ html.hn-opener .fx-ui {
   left: 2px;
   width: 16px;
   height: 16px;
-  border-radius: 50%;
+  border-radius: 999px;
   background: #fff;
   box-shadow: 0 1px 3px rgb(0 0 0 / 28%);
-  transition: transform 180ms var(--home-ease-out, ease);
+  transition:
+    transform 340ms var(--home-ease-out, ease),
+    width 160ms var(--home-ease-out, ease);
+  transition-timing-function: var(--ease-spring-toggle, var(--home-ease-out, ease)), var(--home-ease-out, ease);
+}
+
+.fx-sw:active::after {
+  width: 21px;
 }
 
 .fx-sw[aria-checked="true"] {
@@ -265,6 +279,11 @@ html.hn-opener .fx-ui {
 
 .fx-sw[aria-checked="true"]::after {
   transform: translateX(16px);
+}
+
+.fx-sw[aria-checked="true"]:active::after {
+  width: 21px;
+  transform: translateX(11px);
 }
 
 .fx-sw:focus-visible {
@@ -325,8 +344,15 @@ html.hn-opener .fx-ui {
     transform: none;
   }
 
-  .fx-sw::after {
+  .fx-sw::after,
+  .fx-sw:active::after,
+  .fx-sw[aria-checked="true"]:active::after {
     transition: none;
+    width: 16px;
+  }
+
+  .fx-sw[aria-checked="true"]:active::after {
+    transform: translateX(16px);
   }
 }
 

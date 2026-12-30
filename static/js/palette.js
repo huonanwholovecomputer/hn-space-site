@@ -24,14 +24,14 @@
   /* id 必须与 palettes.css 里的 :root[data-palette="…"] 一一对应；
      swatch 取的是 60 / 30 / 10 的原色，仅用于色条展示。 */
   var LIST = [
-    { id: 'default', name: '默认蓝', c60: '#F1F5FB', c30: '#2563EB', c10: '#7DD3FC' },
-    { id: 'ice', name: '冰蓝', c60: '#74C7F5', c30: '#1A45B8', c10: '#FF6B9D' },
-    { id: 'emerald', name: '翡翠', c60: '#0F524C', c30: '#1E7E74', c10: '#FF5A1F' },
-    { id: 'forest', name: '森林', c60: '#3EA358', c30: '#1A47B8', c10: '#E4FA32' },
-    { id: 'mist', name: '雾蓝', c60: '#D2E2EE', c30: '#15294A', c10: '#FF2414' },
-    { id: 'mint', name: '薄荷', c60: '#CBF1E0', c30: '#0E3B32', c10: '#7B3FF2' },
-    { id: 'flame', name: '烈焰', c60: '#FF5200', c30: '#122347', c10: '#00D4FF' },
-    { id: 'dawn', name: '晨雾', c60: '#C9E2F6', c30: '#038DEC', c10: '#F5A623' }
+    { id: 'default', name: '默认蓝', c60: '#F7F8FA', c30: '#111318', c10: '#2563EB' },
+    { id: 'ice', name: '冰蓝', c60: '#EAF4FC', c30: '#1E3A5F', c10: '#C24172' },
+    { id: 'emerald', name: '翡翠', c60: '#EBF3F1', c30: '#123836', c10: '#C24B1E' },
+    { id: 'forest', name: '森林', c60: '#ECF4EE', c30: '#163522', c10: '#237A47' },
+    { id: 'mist', name: '雾蓝', c60: '#EDF2F7', c30: '#15294A', c10: '#D92D20' },
+    { id: 'mint', name: '薄荷', c60: '#EAF6F1', c30: '#10352D', c10: '#6D28D9' },
+    { id: 'flame', name: '烈焰', c60: '#F7EFEA', c30: '#2A1E1A', c10: '#D9480F' },
+    { id: 'dawn', name: '晨雾', c60: '#ECF4FB', c30: '#153A5B', c10: '#B4690E' }
   ];
 
   var IDS = LIST.map(function (o) { return o.id; });
@@ -40,6 +40,9 @@
   var pop = null;
   var items = [];
   var open = false;
+  var trackRaf = 0;
+  var trackUntil = 0;
+  var lastScrolled = null;
 
   function readPref() {
     try {
@@ -150,10 +153,8 @@
     el.innerHTML =
       '<div class="palette-pop__head">' +
       '<span class="palette-pop__title">配色方案</span>' +
-      '<span class="palette-pop__ratio">60 / 30 / 10</span>' +
       '</div>' +
-      '<div class="palette-pop__list" role="radiogroup" aria-label="选择配色"></div>' +
-      '<p class="palette-pop__foot">60% 铺底定情绪 · 30% 承载文字与结构 · 10% 只点一处</p>';
+      '<div class="palette-pop__list" role="radiogroup" aria-label="选择配色"></div>';
 
     var list = el.querySelector('.palette-pop__list');
     for (var i = 0; i < LIST.length; i++) {
@@ -206,9 +207,38 @@
     pop.style.top = top + 'px';
   }
 
+  /* 跟随灵动岛宽度过渡（width 0.5s）：打开瞬间或跨过 80px 收缩阈值时，
+     在 550ms 窗口内逐帧同步按钮坐标，避免面板脱节，同时绝不因惯性滚动闪退。 */
+  function startTrack(ms) {
+    trackUntil = Math.max(trackUntil, performance.now() + (ms || 550));
+    if (trackRaf) return;
+    function step(now) {
+      if (!open) {
+        trackRaf = 0;
+        return;
+      }
+      position();
+      if (now < trackUntil) {
+        trackRaf = window.requestAnimationFrame(step);
+      } else {
+        trackRaf = 0;
+      }
+    }
+    trackRaf = window.requestAnimationFrame(step);
+  }
+
+  function stopTrack() {
+    if (trackRaf) {
+      window.cancelAnimationFrame(trackRaf);
+      trackRaf = 0;
+    }
+    trackUntil = 0;
+  }
+
   function openPanel() {
     if (!pop) return;
-    /* 手机端：导航下拉面板展开时，配色面板会盖在它上面——先把导航收起来 */
+    /* 弹窗互斥：打开配色面板前关掉其它浮层（导航/特效面板），杜绝弹窗套弹窗 */
+    window.dispatchEvent(new CustomEvent('hn:close-popovers', { detail: { except: 'palette' } }));
     var hdr = document.querySelector('.header');
     if (hdr && hdr.classList.contains('is-open')) {
       hdr.classList.remove('is-open');
@@ -216,9 +246,12 @@
       if (nt) nt.setAttribute('aria-expanded', 'false');
     }
     open = true;
+    lastScrolled = hdr ? hdr.classList.contains('is-scrolled') : false;
     btn.setAttribute('aria-expanded', 'true');
     pop.classList.add('is-open');
     position();
+    /* 若点击时导航正好处于 80px 收缩/展开过渡中，短时逐帧对齐按钮 */
+    startTrack(560);
     var cur = pop.querySelector('.palette-item[aria-checked="true"]') || items[0];
     if (cur) cur.focus({ preventScroll: true });
     document.addEventListener('pointerdown', onOutside, true);
@@ -230,6 +263,7 @@
   function close(returnFocus) {
     if (!open || !pop) return;
     open = false;
+    stopTrack();
     btn.setAttribute('aria-expanded', 'false');
     pop.classList.remove('is-open');
     document.removeEventListener('pointerdown', onOutside, true);
@@ -251,8 +285,19 @@
     }
   }
 
-  /* 滚动时收起：面板是 fixed，不跟着灵动岛走，留着会"悬空" */
-  function onScroll() { close(); }
+  /* 滚动时不再强行关闭（惯性滚动会持续派发 scroll，曾导致点开即闪退）：
+     导航栏本身 fixed 固定，仅在跨过 80px 导致灵动岛宽度过渡时追帧重算位置。 */
+  function onScroll() {
+    if (!open) return;
+    var hdr = document.querySelector('.header');
+    var scrolled = hdr ? hdr.classList.contains('is-scrolled') : false;
+    if (scrolled !== lastScrolled) {
+      lastScrolled = scrolled;
+      startTrack(560);
+    } else {
+      position();
+    }
+  }
 
   function bind() {
     /* 幂等：脚本被重复注入（或 PJAX 场景下有人再插一次）时不要长出第二个面板 */
@@ -266,6 +311,11 @@
       e.preventDefault();
       if (open) close();
       else openPanel();
+    });
+
+    window.addEventListener('hn:close-popovers', function (e) {
+      if (e && e.detail && e.detail.except === 'palette') return;
+      if (open) close();
     });
 
     /* 外部（如 PJAX 换页后重新绑定、或别处代码）也能改：暴露一个窄接口 */

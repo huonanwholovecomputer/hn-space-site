@@ -24,6 +24,47 @@
 (function () {
   'use strict';
 
+  /* --------------------------------------------------------------------------
+   * 精确三次贝塞尔缓动求值器（同 gre/bezier-easing 原理，牛顿迭代 + 二分兜底）
+   * 作用：让 JS 驱动的动画（锚点滚动、数字过渡等）与 CSS 的 --home-ease-out /
+   * --home-ease-in-out 使用完全同一条曲线，消除"CSS 一种手感、JS 另一种手感"。
+   * ------------------------------------------------------------------------ */
+  function createBezier(x1, y1, x2, y2) {
+    if (x1 === y1 && x2 === y2) return function (t) { return t; };
+    function calc(a, a1, a2) { return (((1 - 3 * a2 + 3 * a1) * a + (3 * a2 - 6 * a1)) * a + 3 * a1) * a; }
+    function slope(a, a1, a2) { return 3 * (1 - 3 * a2 + 3 * a1) * a * a + 2 * (3 * a2 - 6 * a1) * a + 3 * a1; }
+    function solveT(x) {
+      var guess = x;
+      for (var i = 0; i < 4; i++) {
+        var s = slope(guess, x1, x2);
+        if (Math.abs(s) < 1e-6) break;
+        guess -= (calc(guess, x1, x2) - x) / s;
+      }
+      if (guess >= 0 && guess <= 1 && Math.abs(calc(guess, x1, x2) - x) < 1e-4) return guess;
+      var lo = 0, hi = 1, mid = x;
+      for (var j = 0; j < 10; j++) {
+        var cur = calc(mid, x1, x2);
+        if (Math.abs(cur - x) < 1e-5) break;
+        if (cur < x) lo = mid; else hi = mid;
+        mid = (lo + hi) * 0.5;
+      }
+      return mid;
+    }
+    return function (x) {
+      if (x <= 0) return 0;
+      if (x >= 1) return 1;
+      return calc(solveT(x), y1, y2);
+    };
+  }
+
+  var easeOutSite = createBezier(0.23, 1, 0.32, 1);       /* 同 CSS --home-ease-out */
+  var easeInOutSite = createBezier(0.77, 0, 0.175, 1);    /* 同 CSS --home-ease-in-out */
+  window.__hnBezier = {
+    create: createBezier,
+    easeOut: easeOutSite,
+    easeInOut: easeInOutSite
+  };
+
   /* 目前只对首页章节标题与文章页 H1 启用。要扩大范围时加选择器即可，
      但必须是「纯文本」或只含可忽略子元素（见 directTextNode 的判定）。 */
   var HOSTS = '[data-reveal].section-title, .post-title';
@@ -405,7 +446,7 @@
       }
       var k = Math.min(1, (t - t0) / COUNT_MS);
       if (k < 1) {
-        var e = 1 - Math.pow(1 - k, 3); /* easeOutCubic：起快收慢，符合"数字落定"的观感 */
+        var e = easeOutSite(k); /* 与 CSS --home-ease-out 同源的贝塞尔曲线 */
         el.textContent = info.pre + fmt(Math.round(target * e)) + info.post;
         window.requestAnimationFrame(frame);
       } else {
@@ -956,9 +997,7 @@
   var ANCHOR_MAX_MS = 1800;  /* 追赶模式的上限 */
   var anchorSeq = 0;
 
-  function easeInOutCubic(t) {
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  }
+  var easeInOutCubic = easeInOutSite; /* 与 CSS --home-ease-in-out 同源的贝塞尔曲线 */
 
   /* el：目标元素；offset：落点距视口顶部的距离（用来让开悬浮导航） */
   window.__hnAnchorScrollTo = function (el, offset) {
@@ -1102,9 +1141,121 @@
 
   window.__motionInit = init;
 
+  /* --------------------------------------------------------------------------
+   * Liquid Glass 边缘折射滤镜（同 rdev/liquid-glass-react 透镜法线贴图原理）
+   * 仅作用于滚动收缩后的悬浮灵动岛导航（.header.is-scrolled .header-nav）：
+   *   · 用离屏 canvas 一次性生成胶囊边缘法线位移图（中心 100% 平坦中性，保证
+   *     导航文字绝对清晰；仅胶囊外缘 ~22% 产生平滑凸透镜边缘微折射）；
+   *   · 只在 Chromium 系浏览器启用 SVG backdrop-filter（Safari/Firefox 遇到
+   *     backdrop-filter: url(#...) 会丢弃整条声明，必须隔离，让它们走多层高光毛玻璃）；
+   *   · 完整接入 fx-prefs.js 的「液态玻璃」开关与系统 prefers-reduced-motion。
+   * ------------------------------------------------------------------------ */
+  var glassSvgBuilt = false;
+
+  function supportsLiquidGlassBackdrop() {
+    if (typeof window === 'undefined' || !window.CSS || typeof window.CSS.supports !== 'function') return false;
+    if (!window.CSS.supports('backdrop-filter', 'blur(1px)')) return false;
+    var ua = navigator.userAgent || '';
+    /* 仅 Chromium 内核支持 backdrop-filter: url(#svg-filter) */
+    return /Chrome|Chromium|Edg\//.test(ua) && !/Firefox/.test(ua);
+  }
+
+  function buildLiquidGlassFilter() {
+    if (glassSvgBuilt || document.getElementById('hn-liquid-glass')) {
+      glassSvgBuilt = true;
+      return;
+    }
+    var w = 256;
+    var h = 64;
+    var canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    var ctx = canvas.getContext && canvas.getContext('2d');
+    if (!ctx) return;
+
+    var img = ctx.createImageData(w, h);
+    var data = img.data;
+    var rx = h * 0.5;          /* 胶囊两端半圆半径 */
+    var bezel = h * 0.28;      /* 边缘折射带宽度（中心保持完全平坦） */
+
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        /* 计算像素到胶囊内骨架线段的最短向量，得到距外轮廓的精确距离 */
+        var cx = Math.max(rx, Math.min(w - rx, x + 0.5));
+        var cy = h * 0.5;
+        var dx = (x + 0.5) - cx;
+        var dy = (y + 0.5) - cy;
+        var distCenter = Math.sqrt(dx * dx + dy * dy);
+        var distEdge = rx - distCenter;
+
+        var r = 128;
+        var g = 128;
+        if (distEdge >= 0 && distEdge < bezel && distCenter > 0.001) {
+          /* 边缘凸透镜折射梯度：越贴近外边缘折角越强，向内平滑归零 */
+          var t = 1 - distEdge / bezel;
+          var mag = t * t * (3 - 2 * t);
+          var nx = (dx / distCenter) * mag;
+          var ny = (dy / distCenter) * mag;
+          r = Math.max(0, Math.min(255, Math.round(128 + nx * 120)));
+          g = Math.max(0, Math.min(255, Math.round(128 + ny * 120)));
+        }
+
+        var idx = (y * w + x) * 4;
+        data[idx] = r;
+        data[idx + 1] = g;
+        data[idx + 2] = 128;
+        data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+
+    var url = '';
+    try { url = canvas.toDataURL('image/png'); } catch (err) { return; }
+
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.cssText = 'position:fixed;width:0;height:0;pointer-events:none;overflow:hidden;';
+    svg.innerHTML =
+      '<defs>' +
+        '<filter id="hn-liquid-glass" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">' +
+          '<feImage href="' + url + '" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>' +
+          '<feDisplacementMap in="SourceGraphic" in2="map" scale="14" xChannelSelector="R" yChannelSelector="G"/>' +
+        '</filter>' +
+      '</defs>';
+    if (document.body) {
+      document.body.appendChild(svg);
+      glassSvgBuilt = true;
+    }
+  }
+
+  function syncLiquidGlass() {
+    var fxOn = !window.__hnFx || window.__hnFx.enabled('glass');
+    var enable = fxOn && !reduceMotion() && supportsLiquidGlassBackdrop();
+    if (enable) {
+      buildLiquidGlassFilter();
+      document.documentElement.classList.add('has-liquid-glass');
+    } else {
+      document.documentElement.classList.remove('has-liquid-glass');
+    }
+  }
+
+  if (window.__hnFx && typeof window.__hnFx.onChange === 'function') {
+    window.__hnFx.onChange(function (key) {
+      if (!key || key === 'glass') syncLiquidGlass();
+    });
+  }
+  if (window.matchMedia) {
+    var rmGlass = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (typeof rmGlass.addEventListener === 'function') {
+      rmGlass.addEventListener('change', syncLiquidGlass);
+    }
+  }
+
   /* 首屏：DOM 已解析（defer 脚本在解析完成后按序执行） */
   initSmoothScroll(); /* 先起滚动引擎，再进场动画，避免首屏滚动手感不一致 */
   installNativeScrollTakeover(); /* 键盘/滚动条随时能从惯性手里把滚动接过去 */
+  syncLiquidGlass();
   init();
   initOpener(); /* 必须在 init() 之后：遮罩要盖住已经就位的布局 */
 

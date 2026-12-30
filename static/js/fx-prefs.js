@@ -28,18 +28,15 @@
   /* 面板里的顺序 = 用户感知的"从最轻到最重"，不是执行顺序。
      desc 写给非技术用户看：说清"关了会少什么"，而不是讲实现。 */
   var ITEMS = [
-    { key: 'click', label: '鼠标点击效果', desc: '点击时扩散的圆环与粒子' },
-    { key: 'trail', label: '鼠标移动拖尾', desc: '指针划过的光带与星点' },
-    { key: 'ring', label: '跟随光标环', desc: '标题上放大的反色圆环' },
-    { key: 'glow', label: '卡片光效', desc: '跟着指针的手电筒光斑与边框高亮' },
-    { key: 'tilt', label: '卡片 3D 倾斜', desc: '指针移到卡片上时的立体转动' },
-    { key: 'grid', label: '背景网格', desc: '首屏随指针弹动的网格点线' },
-    /* 平滑滚动引擎（Lenis）本身也是常驻 rAF：即使其它特效全关，它仍每帧在跑
-       （2026-10-25 实测：全部关闭后剩下的 181 帧/秒就是它）。所以它必须能单独关。
-       关掉 = 直接把引擎拆掉、滚轮监听一并掐断，滚动交回浏览器（见 motion.js 的
-       applySmoothPref / teardownLenis），不是拿 CSS 藏一下。 */
-    { key: 'smooth', label: '平滑滚动', desc: '滚轮的惯性缓动；关掉后一松手就停，最省电' },
-    { key: 'liquid', label: '液态背景', desc: '首屏流动的 WebGL 渐变（最耗性能）' }
+    { key: 'click', label: '点击动效', desc: '点击时的圆环与粒子' },
+    { key: 'trail', label: '指针拖尾', desc: '鼠标划过的光带与星点' },
+    { key: 'ring', label: '光标圆环', desc: '标题上的反色圆环' },
+    { key: 'glow', label: '卡片光效', desc: '跟随指针的光斑与高亮边' },
+    { key: 'tilt', label: '卡片倾斜', desc: '悬停时的轻微 3D 倾斜' },
+    { key: 'grid', label: '背景网格', desc: '首屏随指针弹动的网格' },
+    { key: 'glass', label: '液态玻璃', desc: '悬浮导航的边缘折射与高光' },
+    { key: 'smooth', label: '平滑滚动', desc: '滚轮惯性缓动' },
+    { key: 'liquid', label: '液态背景', desc: '首屏 WebGL 流体渐变' }
   ];
 
   var state = {};
@@ -229,7 +226,7 @@
     for (var i = 0; i < ITEMS.length; i++) rows.appendChild(buildRow(ITEMS[i]));
 
     var note = el('p', 'fx-note');
-    note.textContent = '卡顿时点「全部关闭」即可。设置只保存在这台设备。';
+    note.textContent = '设置仅保存在本地。';
 
     panel.appendChild(head);
     panel.appendChild(rows);
@@ -275,6 +272,10 @@
         if (fab) fab.focus();
       }
     });
+    window.addEventListener('hn:close-popovers', function (e) {
+      if (e && e.detail && e.detail.except === 'fx') return;
+      if (open) setOpen(false);
+    });
 
     paint();
   }
@@ -283,6 +284,7 @@
     if (!ui) return;
     open = !!next;
     if (open) {
+      window.dispatchEvent(new CustomEvent('hn:close-popovers', { detail: { except: 'fx' } }));
       panel.hidden = false;
       /* 先脱离 display:none 再挂类，过渡才会从起点播（否则同一帧内直接跳到终态） */
       void panel.offsetWidth;

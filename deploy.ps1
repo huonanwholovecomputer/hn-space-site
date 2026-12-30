@@ -17,18 +17,14 @@ param(
 
     [string]$Slug,
     [string]$Title,
-    # 服务器地址：默认走本机 ~/.ssh 密钥直连 root@82.156.66.18（免密）。
+    # 服务器地址：通过 -ServerHost 或 $env:HN_SERVER_HOST 传入（不要把公网地址写进仓库）。
     [string]$ServerHost = '',
     [string]$RemoteDir = '/var/www/blog'
 )
 
-# 服务器地址解析：-ServerHost 参数 > 环境变量 > 默认公网 IP
-if ([string]::IsNullOrWhiteSpace($ServerHost)) {
-    if (-not [string]::IsNullOrWhiteSpace($env:HN_SERVER_HOST)) {
-        $ServerHost = $env:HN_SERVER_HOST
-    } else {
-        $ServerHost = 'root@82.156.66.18'
-    }
+# 服务器地址解析：-ServerHost 参数 > 环境变量；两者都没有时在部署时报错
+if ([string]::IsNullOrWhiteSpace($ServerHost) -and -not [string]::IsNullOrWhiteSpace($env:HN_SERVER_HOST)) {
+    $ServerHost = $env:HN_SERVER_HOST
 }
 
 $ErrorActionPreference = 'Stop'

@@ -12,7 +12,12 @@
     <h3>相关文章</h3>
     <ul>
       {{- range . }}
-      <li><a href="{{ .Permalink }}">{{ .Title }}</a><span class="related-date">（{{ .Date.Format "2006-01-02" }}）</span></li>
+      <li>
+        <a class="related-row" href="{{ .Permalink }}">
+          <span class="related-title">{{ .Title }}</span>
+          <time class="related-date" datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>
+        </a>
+      </li>
       {{- end }}
     </ul>
   </div>

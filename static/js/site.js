@@ -141,19 +141,8 @@ var revealClassify = function (rect, vh) {
   'use strict';
 
   var CARD_SELECTOR =
-    '.highlight-card, .skill-card, .project-card, .content-card, ' +
-    '.project-featured, .about-card, .contact-panel, .post-entry, .searchResults li, ' +
-    '.about-quick-card, .about-dev-card, .about-exp-card, ' +
-    '.about-comp-card, .about-comp-featured, ' +
-    /* 统计页卡片：只要光效与边框高亮，不做 3D 倾斜（靠 --tilt-max: 0 声明，见 makeState） */
-    '.stats-card, .stats-panel, ' +
-    /* 友链页的朋友卡片（链接本身是卡片，倾斜幅度在 friends.css 里调到 3deg） */
-    '.friend-card, ' +
-    /* 关于页的「证书纸」：绑的是**纸堆**而不是外层链接 ——
-       光斑 --gx/--gy 是按元素的 getBoundingClientRect 算的，绑在链接上会被旁边的
-       文字块撑宽、光斑左右移动只覆盖纸的前半段；绑在纸堆上才 1:1。
-       （倾斜幅度在 about.css 里声明为 3.5deg） */
-    '.cert-paper__stack';
+    '.project-card, .project-featured, .post-entry, .searchResults li, ' +
+    '.friend-card, .cert-paper__stack';
 
   /* 磁吸扩展区（像素）：卡片四周留出该范围，边缘滑动仍视为"在卡片上" */
   var MAGNET = 28;
@@ -726,10 +715,18 @@ var revealClassify = function (rect, vh) {
   if (!header || !toggle) return;
 
   var setOpen = function (open) {
+    if (open) {
+      window.dispatchEvent(new CustomEvent('hn:close-popovers', { detail: { except: 'nav' } }));
+    }
     header.classList.toggle('is-open', open);
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     toggle.setAttribute('aria-label', open ? '关闭导航菜单' : '打开导航菜单');
   };
+
+  window.addEventListener('hn:close-popovers', function (e) {
+    if (e && e.detail && e.detail.except === 'nav') return;
+    if (header.classList.contains('is-open')) setOpen(false);
+  });
 
   toggle.addEventListener('click', function () {
     setOpen(!header.classList.contains('is-open'));
@@ -842,6 +839,15 @@ var revealClassify = function (rect, vh) {
 
   document.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest(COPY_BTN_SEL) : null;
+    /* 整行可点击复制：友链信息行与 RSS 分栏行标记了 data-copy-row，
+       点击行内非交互区（且未拖选文字）即触发该行复制按钮 */
+    if (!btn && e.target && e.target.closest) {
+      var row = e.target.closest('[data-copy-row]');
+      if (row && !e.target.closest('a, button, input, select, textarea')) {
+        var sel = window.getSelection ? String(window.getSelection()) : '';
+        if (!sel) btn = row.querySelector(COPY_BTN_SEL);
+      }
+    }
     if (!btn) return;
     /* 代码块的复制按钮不写 data-copy（整段源码塞进属性既长又难转义），
        点击时才从 DOM 里读；末尾那个换行是 Chroma 每行一个 <span> 带出来的，去掉。 */
@@ -946,7 +952,7 @@ var revealClassify = function (rect, vh) {
     btn.setAttribute('aria-label', '复制代码');
     /* 语言写进属性：track.js 的 copy-code 事件从这里取，不用再翻 DOM */
     btn.setAttribute('data-lang', lang || 'text');
-    btn.innerHTML = ICO_COPY + ICO_DONE + '<span class="code-copy-txt">复制</span>';
+    btn.innerHTML = '<span class="copy-ico-stack" aria-hidden="true">' + ICO_COPY + ICO_DONE + '</span><span class="code-copy-txt">复制</span>';
     head.appendChild(btn);
 
     /* Chroma 每行末尾都带一个换行，最后一行那个换行在 white-space:pre 下会
@@ -1020,7 +1026,18 @@ var revealClassify = function (rect, vh) {
     if (!grid) return;
     var tag = chip.getAttribute('data-friend-filter') || 'all';
 
-    var items = grid.children;
+    var items = Array.prototype.slice.call(grid.children);
+    var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var canFlip = !reduce && typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function';
+
+    /* Motion 风格原生 FLIP：记录筛选前每个可见卡片的位置，再切换显隐让相邻项平滑让位 */
+    var firstRects = [];
+    if (canFlip) {
+      for (var m = 0; m < items.length; m++) {
+        firstRects.push(items[m].hidden ? null : items[m].getBoundingClientRect());
+      }
+    }
+
     var shown = 0;
     for (var i = 0; i < items.length; i++) {
       var card = items[i].querySelector('.friend-card') || items[i];
@@ -1028,6 +1045,35 @@ var revealClassify = function (rect, vh) {
       var hit = tag === 'all' || tags.indexOf(tag) !== -1;
       items[i].hidden = !hit;
       if (hit) shown++;
+    }
+
+    if (canFlip) {
+      for (var k = 0; k < items.length; k++) {
+        if (items[k].hidden) continue;
+        var prev = firstRects[k];
+        if (prev) {
+          var next = items[k].getBoundingClientRect();
+          var dx = prev.left - next.left;
+          var dy = prev.top - next.top;
+          if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+            items[k].animate(
+              [
+                { transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)' },
+                { transform: 'translate(0,0)' }
+              ],
+              { duration: 360, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
+            );
+          }
+        } else {
+          items[k].animate(
+            [
+              { opacity: 0, transform: 'scale(0.96) translateY(6px)' },
+              { opacity: 1, transform: 'none' }
+            ],
+            { duration: 280, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
+          );
+        }
+      }
     }
 
     var empty = document.querySelector('.friends-empty');
@@ -1046,5 +1092,16 @@ var revealClassify = function (rect, vh) {
     if (window.__hnTrack) {
       window.__hnTrack('friends-filter', { tag: tag });
     }
+  });
+
+  /* 列表型 Markdown 表格（如简历页项目表）：整行可点击跳转 */
+  document.addEventListener('click', function (e) {
+    var tr = e.target && e.target.closest ? e.target.closest('.md-content table tbody tr') : null;
+    if (!tr || e.target.closest('a, button, input, select, textarea')) return;
+    var firstTd = tr.querySelector('td:first-child');
+    if (!firstTd || firstTd.children.length !== 1 || firstTd.firstElementChild.tagName !== 'A') return;
+    var sel = window.getSelection ? String(window.getSelection()) : '';
+    if (sel) return;
+    firstTd.firstElementChild.click();
   });
 })();

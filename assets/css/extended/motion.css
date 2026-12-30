@@ -22,9 +22,12 @@
    ============================================================================ */
 
 :root {
-  /* 弹性缓动：linear() 在 Chrome 115+ / Safari 26+ 可用；不支持时整条声明被忽略，
-     引用它的地方会退回上一级（各规则里都写了 --home-ease-out 作为兜底顺序） */
+  /* 弹性缓动：linear() 在 Chrome 115+ / Safari 18+ 可用；不支持时自动回退到 --home-ease-out。
+     --ease-spring-ui：克制紧绷（~1.7% 过冲），适合数字滚轮与卡片落位；
+     --ease-spring-toggle：轻脆回弹（~4.5% 过冲），适合开关、分段滑块、导航指示条与复制对勾。 */
   --ease-spring: linear(0, 0.32 12%, 0.72 24%, 0.92 36%, 1.02 48%, 1.01 62%, 1 100%);
+  --ease-spring-ui: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.6%, 1);
+  --ease-spring-toggle: linear(0, 0.009, 0.037 2.6%, 0.149 5.9%, 0.678 16.8%, 0.878 23.1%, 0.988 29.4%, 1.038 36%, 1.045 42.5%, 1.032 51.4%, 1.011 62.6%, 1.001 76.7%, 1);
   --dur-press: 160ms;   /* 按压反馈 */
   --dur-micro: 220ms;   /* hover / 箭头位移 */
   --dur-line: 620ms;    /* 线条绘制 */
@@ -182,14 +185,12 @@ body.page-posts .read-progress {
   top: 0;
   left: 0;
   right: 0;
-  height: 3px;
+  height: 2px;
   z-index: 60;
   pointer-events: none;
   transform-origin: 0 50%;
   transform: scaleX(0);   /* 无滚动时间轴时不可见，而不是常亮一整条 */
-  /* 同色系两档蓝，而不是原来的"蓝 → 紫"（#a78bfa）：蓝紫渐变是 AI 演示页最典型的
-     配色俗套，而站内唯一强调色就是蓝（--home-accent）。 */
-  background: linear-gradient(90deg, var(--home-accent), #60a5fa);
+  background: var(--home-accent);
 }
 
 @supports (animation-timeline: scroll()) {
@@ -316,80 +317,8 @@ body::after {
 }
 
 /* ============================================================================
-   ⑩ 技术栈跑马灯（对应《动效升级方案》§4-10）
-   ----------------------------------------------------------------------------
-   纯 CSS 无缝循环：轨道里放两份相同内容，平移 -50% 即无缝衔回。
-   两端用 mask-image 渐隐（参考站里连跑马灯都做边缘渐隐）。整条 aria-hidden，
-   技术栈在下面的 Skills 区块已有正文，读屏器不需要读两遍。
+   ⑩ 技术栈跑马灯 —— 已移除（去 AI 味整改：减少纯装饰重复区块）
    ============================================================================ */
-
-.tech-ticker {
-  overflow: hidden;
-  padding: 14px 0;
-  border-top: 1px solid var(--home-border);
-  border-bottom: 1px solid var(--home-border);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
-          mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
-}
-
-.tech-ticker-track {
-  display: flex;
-  width: max-content;
-  animation: ticker-slide 34s linear infinite;
-}
-
-/* 每组内部留 gap，组尾再补一份等宽 gap：两份分组因此严格等宽，
-   translateX(-50%) 才能无缝衔回（若把 gap 放在 track 上，中点会偏移 gap/2 而抖动） */
-.tech-ticker-group {
-  display: flex;
-  align-items: center;
-  gap: 26px;
-  padding-right: 26px;
-}
-
-.tech-ticker-item {
-  font-size: 0.95rem;
-  letter-spacing: 0.02em;
-  color: var(--home-muted);
-  white-space: nowrap;
-}
-
-.tech-ticker-sep {
-  color: var(--home-faint);
-}
-
-@keyframes ticker-slide {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
-}
-
-/* 指针悬停时暂停，方便看清内容（触屏不适用，不做） */
-@media (hover: hover) and (pointer: fine) {
-  .tech-ticker:hover .tech-ticker-track {
-    animation-play-state: paused;
-  }
-}
-
-/* 减少动态：不滚动，静态铺成一行居中（内容照常可见） */
-@media (prefers-reduced-motion: reduce) {
-  .tech-ticker {
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .tech-ticker-track {
-    animation: none;
-    width: auto;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  /* 模板为了无缝循环把内容复制成了**两份完全相同**的分组；轨道一旦改成静态铺开，
-     两份就会显示成上下两行同一个列表（2026-10-12 实测：轨道 63px、两组 top 3761/3792）。
-     只留第一份。.tech-ticker-group 本身是单行 flex（条目 white-space: nowrap），
-     所以"组的数量 = 行数"，隐藏第二份就回到单行。 */
-  .tech-ticker-group + .tech-ticker-group {
-    display: none;
-  }
-}
 
 /* ============================================================================
    ⑥ PJAX 页面过渡 + 慢网加载细线（对应《动效升级方案》§4-6）
@@ -591,7 +520,7 @@ html.lenis body {
     .project-featured .feature-list li:nth-child(3) { animation-range: cover 32% cover 56%; }
     .project-featured .feature-list li:nth-child(4) { animation-range: cover 39% cover 63%; }
 
-    /* —— Skills：3 张卡错峰落位 —— */
+    /* —— Skills：3 列错峰落位（去掉彩色左边框） —— */
     .skills-grid .skill-card {
       animation: hn-card-settle linear both;
       animation-timeline: view();
@@ -599,15 +528,6 @@ html.lenis body {
     }
     .skills-grid .skill-card:nth-child(2) { animation-range: entry 26% entry 70%; }
     .skills-grid .skill-card:nth-child(3) { animation-range: entry 34% entry 78%; }
-
-    /* —— Skills：左侧"阅读脊"随进度由 0 长到 1（与 ④ 阅读进度条同一套语言）—— */
-    .skills-grid .skill-card::after {
-      animation: hn-spine linear both;
-      animation-timeline: view();
-      animation-range: entry 20% entry 75%;
-    }
-    .skills-grid .skill-card:nth-child(2)::after { animation-range: entry 28% entry 83%; }
-    .skills-grid .skill-card:nth-child(3)::after { animation-range: entry 36% entry 91%; }
   }
 }
 
@@ -617,33 +537,8 @@ html.lenis body {
 }
 
 @keyframes hn-item-light {
-  from { opacity: 0.25; }
+  from { opacity: 0.72; }
   to   { opacity: 1; }
-}
-
-@keyframes hn-spine {
-  from { transform: scaleY(0); }
-  to   { transform: scaleY(1); }
-}
-
-/* Skills 卡里那条脊线的基础态：scaleY(0)（与 ④ 进度条同样的取舍——
-   没有时间轴/减少动态时不显示，而不是常亮一根） */
-.skill-card {
-  position: relative;   /* 脊线的定位基准 */
-}
-
-.skills-grid .skill-card::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 14px;
-  bottom: 14px;
-  width: 2px;
-  border-radius: 0 2px 2px 0;
-  background: var(--home-accent);
-  transform: scaleY(0);
-  transform-origin: 50% 0;
-  pointer-events: none;
 }
 
 /* —— 段内吸附锚点：**试过并否决**（2026-10-12，留此记录以免有人再试一遍）——

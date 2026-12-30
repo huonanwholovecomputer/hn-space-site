@@ -98,6 +98,8 @@ tags: ["教程"]
 
 部署脚本使用 `scp`/`ssh` 将 `public/` 打包上传到服务器 `/var/www/blog` 并修正权限、验证线上可访问性。
 
+部署前需提供服务器地址：用 `-ServerHost root@你的服务器IP` 传入，或先设置环境变量 `$env:HN_SERVER_HOST`（仓库不保存服务器地址）。
+
 ## 📁 目录结构
 
 ```

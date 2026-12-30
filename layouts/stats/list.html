@@ -1,6 +1,4 @@
 {{- define "main" }}
-{{- /* 站点统计页：数据由自托管 Umami 的公开分享接口提供（CORS 已放开，可直接 fetch）。
-       逻辑在 static/js/stats.js，本模板只负责结构与可配置项。 */}}
 <article class="stats-page">
   <header class="page-header stats-header">
     {{- partial "breadcrumbs.html" . }}
@@ -10,27 +8,63 @@
     {{- end }}
   </header>
 
-  {{- /* 配置统一来自 extend_head.html 里的 window.__HN_STATS */}}
   <div id="stats-root" class="stats-root">
-
     <div class="stats-toolbar">
       <div class="stats-ranges" role="group" aria-label="时间范围">
-        <button type="button" class="stats-range" data-days="7">近 7 天</button>
-        <button type="button" class="stats-range is-active" data-days="30">近 30 天</button>
-        <button type="button" class="stats-range" data-days="90">近 90 天</button>
+        <span class="stats-range-thumb" aria-hidden="true"></span>
+        <button type="button" class="stats-range" data-days="7" aria-pressed="false">近 7 天</button>
+        <button type="button" class="stats-range is-active" data-days="30" aria-pressed="true">近 30 天</button>
+        <button type="button" class="stats-range" data-days="90" aria-pressed="false">近 90 天</button>
       </div>
       <a class="stats-full-link" href="https://analytics.hn-space.cn/share/hn-space" target="_blank" rel="noopener">完整看板 ↗</a>
     </div>
 
-    <div id="stats-body" class="stats-body">
-      <p class="stats-loading">正在加载统计数据…</p>
+    {{- /* 与真实 DOM 同结构的骨架屏：5 张指标卡 + 趋势柱图 + 2×2 维度表，避免加载完页面跳动 */}}
+    <div id="stats-body" class="stats-body" aria-busy="true">
+      <div class="stats-skeleton" aria-label="正在加载统计数据">
+        <div class="stats-cards">
+          {{- range seq 5 }}
+          <div class="stats-card stats-skel-card">
+            <span class="skel-bar skel-label"></span>
+            <span class="skel-bar skel-val"></span>
+            <span class="skel-bar skel-delta"></span>
+          </div>
+          {{- end }}
+        </div>
+        <section class="stats-panel stats-skel-panel">
+          <div class="stats-panel-title"><span class="skel-bar skel-title"></span></div>
+          <div class="stats-chart stats-skel-chart">
+            {{- range slice 36 52 44 68 58 84 62 48 74 92 66 54 78 60 88 70 }}
+            <span class="skel-bar skel-col" style="height:{{ . }}%"></span>
+            {{- end }}
+          </div>
+          <div class="stats-chart-axis">
+            <span class="skel-bar skel-tick"></span>
+            <span class="skel-bar skel-tick"></span>
+          </div>
+        </section>
+        <div class="stats-grid">
+          {{- range seq 4 }}
+          <section class="stats-panel stats-skel-panel">
+            <div class="stats-panel-title"><span class="skel-bar skel-title"></span></div>
+            <div class="skel-rows">
+              {{- range slice 88 72 60 44 32 }}
+              <div class="skel-row">
+                <span class="skel-bar skel-row-lbl" style="width:{{ . }}%"></span>
+                <span class="skel-bar skel-row-track"></span>
+                <span class="skel-bar skel-row-num"></span>
+              </div>
+              {{- end }}
+            </div>
+          </section>
+          {{- end }}
+        </div>
+      </div>
     </div>
   </div>
 
   <p class="stats-note">
-    数据由自托管 <a href="https://umami.is/" target="_blank" rel="noopener">Umami</a> 采集，无 Cookie、不做跨站追踪；
-    本页每次打开实时读取公开分享接口，因此数字是即时的。
-    另有匿名化会话回放（仅交互事件，输入内容按规则打码），用于改进阅读体验。
+    数据来自自托管 <a href="https://umami.is/" target="_blank" rel="noopener">Umami</a>，无 Cookie、不跨站追踪，实时读取公开接口。
   </p>
 </article>
 {{- end }}

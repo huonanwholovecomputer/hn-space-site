@@ -5,6 +5,10 @@ description: "网站与内容更新记录"
 
 ## 2027-01-01
 
+- **开源项目新增「dsh-voice-copilot」：DSH 语音助手**
+  - 常驻系统托盘的语音浮窗：唤醒词 / 热键呼出，本地用 sherpa-onnx 离线转写后送进 DSH 固定会话并把回答贴回浮窗；随 DSH 桌面端自启自退，支持语音开新话题与插件页配置
+  - 首页数据源 `data/profile.yaml`（同时供 `/projects/` 页）、`content/projects/_index.md` 与简历页 `content/resume.md` 同步补录；开源项目计数 11 → 12
+
 - **开源项目新增「qq-auto-like」：QQ 好友自动点赞工具**
   - 基于 Windows UI Automation 读取 QQ NT 桌面版界面、用真实鼠标点击点赞；逐位好友点到当日上限，按 QQ 号去重、跳过本人账号，运行日志与每位好友的结果 CSV 落盘到 `logs/`
   - 首页数据源 `data/profile.yaml`（同时供 `/projects/` 页）、`content/projects/_index.md` 与简历页 `content/resume.md` 同步补录；开源项目计数 10 → 11

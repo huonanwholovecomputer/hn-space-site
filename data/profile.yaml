@@ -22,9 +22,9 @@ highlights:
     value: ""
     label: "篇长教程"
     note: "覆盖开发环境与系统重装"
-  - value: "10"
+  - value: "11"
     label: "个开源项目"
-    note: "GitHub 持续更新：打印工具、截图、脚本工具、键鼠自动化、本站源码与校园网研究"
+    note: "GitHub 持续更新：打印工具、截图、脚本工具、键鼠与 QQ 自动化、本站源码与校园网研究"
   - value: "1"
     label: "个自用工具"
     note: "h_n-printer 后端已部署，小程序测试中，仅供本人与朋友使用"
@@ -68,6 +68,12 @@ projects:
     link: "https://github.com/huonanwholovecomputer/h_n-printer"
     status: "测试中"
     featured: true
+  - name: "qq-auto-like"
+    summary: "QQ 好友自动点赞工具：基于 Windows UI Automation 与真实鼠标点击，在 QQ NT 桌面版「联系人 → 好友」中逐个打开资料卡，为每位好友持续点赞直到「今日同一好友点赞数已达上限」。支持按 QQ 号去重、跳过本人账号、展开并恢复折叠分组、F8 暂停 / F9 停止，并输出运行日志与每位好友的结果 CSV。"
+    role: "独立开发（AI 辅助）"
+    stack: ["Python", "Windows", "UI Automation"]
+    link: "https://github.com/huonanwholovecomputer/qq-auto-like"
+    status: "开源"
   - name: "HN Space（本站）"
     summary: "本站点源码，Hugo + PaperMod 深度定制，含液态背景、三态主题切换等自研效果。"
     role: "独立开发（AI 辅助）"
@@ -148,4 +154,3 @@ ticker:
   - "Umami"
   - "GitHub Actions"
   - "VS Code"
-

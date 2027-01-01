@@ -3,6 +3,12 @@ title: "更新日志"
 description: "网站与内容更新记录"
 ---
 
+## 2027-01-01
+
+- **开源项目新增「qq-auto-like」：QQ 好友自动点赞工具**
+  - 基于 Windows UI Automation 读取 QQ NT 桌面版界面、用真实鼠标点击点赞；逐位好友点到当日上限，按 QQ 号去重、跳过本人账号，运行日志与每位好友的结果 CSV 落盘到 `logs/`
+  - 首页数据源 `data/profile.yaml`（同时供 `/projects/` 页）、`content/projects/_index.md` 与简历页 `content/resume.md` 同步补录；开源项目计数 10 → 11
+
 ## 2026-12-30
 
 - **全站视觉改版：去装饰、统一版式与交互细节，新增 /projects/ 全量项目页**

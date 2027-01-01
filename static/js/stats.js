@@ -411,13 +411,15 @@
   }
 
   /* 分享令牌带缓存；显式 noCache 时强制重取（令牌失效/接口报错时用） */
+  var sharePending = {};
   function shareMeta(conf, noCache) {
     var key = 'share:' + conf.slug;
     if (!noCache) {
       var hit = cacheGet(key);
       if (hit) return Promise.resolve(hit);
+      if (sharePending[key]) return sharePending[key];
     }
-    return fetch(conf.endpoint + '/api/share/' + conf.slug, { credentials: 'omit' })
+    var p = fetch(conf.endpoint + '/api/share/' + conf.slug, { credentials: 'omit' })
       .then(function (r) {
         if (!r.ok) throw new Error('分享接口 ' + r.status);
         return r.json();
@@ -427,6 +429,12 @@
         cacheSet(key, meta, TTL.token);
         return meta;
       });
+    if (!noCache) {
+      sharePending[key] = p;
+      var clearShare = function () { delete sharePending[key]; };
+      p.then(clearShare, clearShare);
+    }
+    return p;
   }
 
   function shareHeaders(meta) {
@@ -440,6 +448,34 @@
 
   function viewsQuery(pathname, days, timezone) {
     return rangeQuery(days || VIEW_DAYS, timezone) + '&path=eq.' + encodeURIComponent(pathname);
+  }
+
+  var viewsPending = {};
+
+  /* 取单个路径的累计浏览量（pageviews，与 /stats 页「浏览量」同口径）。
+     带 sessionStorage 缓存 + 同页并发去重：列表里多篇文章同时要数时，
+     同一路径只打一次接口；分享令牌也只换一次。 */
+  function fetchViews(conf, pathname) {
+    var key = 'views:' + pathname;
+    var hit = cacheGet(key);
+    if (hit !== null) return Promise.resolve(Number(hit) || 0);
+    if (viewsPending[key]) return viewsPending[key];
+
+    var p = shareMeta(conf).then(function (m) {
+      var url = conf.endpoint + '/api/websites/' + m.websiteId + '/stats?' +
+        viewsQuery(pathname, VIEW_DAYS, conf.timezone);
+      return fetch(url, { headers: shareHeaders(m), credentials: 'omit' });
+    })
+      .then(function (r) { if (!r.ok) throw new Error('stats ' + r.status); return r.json(); })
+      .then(function (json) {
+        var n = Number(json && json.pageviews) || 0;
+        cacheSet(key, n, TTL.views);
+        return n;
+      });
+    viewsPending[key] = p;
+    var clear = function () { delete viewsPending[key]; };
+    p.then(clear, clear);
+    return p;
   }
 
   function viewsLabel(n) {
@@ -482,13 +518,17 @@
 
   /* ---------------- 文章页「本文浏览量」：DOM 部分 ---------------- */
 
-  function injectViews(metaEl, n) {
-    if (metaEl.querySelector('.post-views')) return;
+  function appendViews(container, n, extraClass) {
+    if (container.querySelector('.post-views')) return;
     var el = document.createElement('span');
-    el.className = 'post-views';
+    el.className = 'post-views' + (extraClass ? ' ' + extraClass : '');
     el.textContent = viewsLabel(n);
-    metaEl.appendChild(document.createTextNode('\u00a0·\u00a0'));
-    metaEl.appendChild(el);
+    container.appendChild(document.createTextNode('\u00a0·\u00a0'));
+    container.appendChild(el);
+  }
+
+  function injectViews(metaEl, n) {
+    appendViews(metaEl, n);
   }
 
   /* 只在文章页生效：PaperMod 的列表页/归档页也有 .post-meta（在 article.post-entry 内），
@@ -501,26 +541,9 @@
     metaEl.dataset.viewsPending = '1';
 
     var done = function () { metaEl.dataset.viewsPending = ''; };
-    var key = 'views:' + location.pathname;
 
-    /* 命中缓存：直接注入，零请求（来回翻页时的主要优化点） */
-    var hit = cacheGet(key);
-    if (hit !== null) {
-      injectViews(metaEl, hit);
-      done();
-      return;
-    }
-
-    shareMeta(conf)
-      .then(function (m) {
-        var url = conf.endpoint + '/api/websites/' + m.websiteId + '/stats?' +
-          viewsQuery(location.pathname, VIEW_DAYS, conf.timezone);
-        return fetch(url, { headers: shareHeaders(m), credentials: 'omit' });
-      })
-      .then(function (r) { if (!r.ok) throw new Error('stats ' + r.status); return r.json(); })
-      .then(function (json) {
-        var n = Number(json && json.pageviews) || 0;
-        cacheSet(key, n, TTL.views);
+    fetchViews(conf, location.pathname)
+      .then(function (n) {
         /* PJAX 可能已经换页，旧元素脱落后就不要再插 */
         if (metaEl.isConnected) injectViews(metaEl, n);
         done();
@@ -529,6 +552,45 @@
         /* 静默降级：取不到就不显示，绝不干扰阅读 */
         done();
       });
+  }
+
+  /* 博客列表页（/posts/ 以及沿用 post-entry 的标签、系列列表）：每个条目
+     footer 补上该路径的累计浏览量。路径从条目自己的 .entry-link 解析，
+     与文章页的 location.pathname 同一口径，两处看到的是同一个数。
+     取不到就什么都不加：不占位、不显示错误，绝不干扰浏览。 */
+  function listEntryPath(article) {
+    var link = article.querySelector('a.entry-link[href]');
+    if (!link) return '';
+    try {
+      var u = new URL(link.getAttribute('href'), location.href);
+      if (u.origin !== location.origin) return '';
+      return u.pathname;
+    } catch (err) {
+      return '';
+    }
+  }
+
+  function initListViews() {
+    var conf = statsConfig();
+    if (!conf) return;
+    var entries = document.querySelectorAll('article.post-entry');
+    for (var i = 0; i < entries.length; i++) {
+      (function (article) {
+        var footer = article.querySelector('.entry-footer');
+        if (!footer) return;
+        if (footer.querySelector('.post-views') || footer.dataset.viewsPending) return;
+        var path = listEntryPath(article);
+        if (!path) return;
+        footer.dataset.viewsPending = '1';
+        var done = function () { footer.dataset.viewsPending = ''; };
+        fetchViews(conf, path)
+          .then(function (n) {
+            if (footer.isConnected) appendViews(footer, n, 'post-views--list');
+            done();
+          })
+          .catch(done);
+      })(entries[i]);
+    }
   }
 
   /* ---------------- 初始化 ---------------- */
@@ -619,16 +681,19 @@
 
   window.__hnStatsInit = init;
   window.__hnStatsInitPostViews = initPostViews;
+  window.__hnStatsInitListViews = initListViews;
   window.__hnStatsModel = {
     fmtDuration: fmtDuration, fmtNumber: fmtNumber, pct: pct, delta: delta,
     readable: readable, toRows: toRows, compose: compose,
     statsConfig: statsConfig, rangeQuery: rangeQuery, viewsQuery: viewsQuery,
-    viewsLabel: viewsLabel, cacheGet: cacheGet, cacheSet: cacheSet,
+    viewsLabel: viewsLabel, listEntryPath: listEntryPath,
+    cacheGet: cacheGet, cacheSet: cacheSet,
   };
 
   function boot() {
     init();
     initPostViews();
+    initListViews();
   }
 
   if (document.readyState === 'loading') {

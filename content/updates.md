@@ -5,6 +5,10 @@ description: "网站与内容更新记录"
 
 ## 2027-01-01
 
+- **博客列表页补上每篇文章的阅读次数**
+  - `/posts/` 以及沿用 `post-entry` 的标签、系列列表：每个条目 footer 追加「浏览 N 次」，与文章页「本文浏览量」同口径（Umami 该路径累计 pageviews），共用 sessionStorage 缓存与分享令牌
+  - `stats.js` 抽出 `fetchViews`（分享令牌与单路径请求并发去重）；接口取不到时静默不显示，不占位、不影响列表
+
 - **开源项目新增「dsh-voice-copilot」：DSH 语音助手**
   - 常驻系统托盘的语音浮窗：唤醒词 / 热键呼出，本地用 sherpa-onnx 离线转写后送进 DSH 固定会话并把回答贴回浮窗；随 DSH 桌面端自启自退，支持语音开新话题与插件页配置
   - 首页数据源 `data/profile.yaml`（同时供 `/projects/` 页）、`content/projects/_index.md` 与简历页 `content/resume.md` 同步补录；开源项目计数 11 → 12
